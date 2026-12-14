@@ -8,7 +8,7 @@
 		<ApplicationIcon>titel.ico</ApplicationIcon>
 	</PropertyGroup>
 
-	<!-- Controller-Unterstützung nur für Windows: Linux-Build ohne SharpDX -->
+	<!-- Controller-Unterstützung (XInput) nur für Windows: Linux-Build ohne SharpDX -->
 	<PropertyGroup>
 		<ControllerSupport Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('win'))">true</ControllerSupport>
 		<ControllerSupport Condition="'$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">true</ControllerSupport>

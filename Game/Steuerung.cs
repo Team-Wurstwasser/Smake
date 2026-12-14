@@ -101,8 +101,8 @@ namespace Smake.Game
             else if (buttons.HasFlag(GamepadButtons.DPadLeft)) UpdatePlayerDirection(player, Links);
             else if (buttons.HasFlag(GamepadButtons.DPadRight)) UpdatePlayerDirection(player, Rechts);
 
-            short stickX = gamepad.LeftThumbX;
-            short stickY = gamepad.LeftThumbY;
+            int stickX = gamepad.LeftThumbX;
+            int stickY = gamepad.LeftThumbY;
 
             if (Math.Abs(stickX) > GamepadHelper.GameDeadzone)
             {
