@@ -8,6 +8,17 @@
 		<ApplicationIcon>titel.ico</ApplicationIcon>
 	</PropertyGroup>
 
+	<!-- Controller-Unterstützung nur für Windows: Linux-Build ohne SharpDX -->
+	<PropertyGroup>
+		<ControllerSupport Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('win'))">true</ControllerSupport>
+		<ControllerSupport Condition="'$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">true</ControllerSupport>
+		<DefineConstants Condition="'$(ControllerSupport)' == 'true'">$(DefineConstants);XINPUT</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(ControllerSupport)' == 'true'">
+		<PackageReference Include="SharpDX.XInput" Version="4.2.0" />
+	</ItemGroup>
+
 	<!-- Kopieren der Unterordner beim Debug-Build -->
 	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
 		<!-- Languages -->
@@ -56,6 +67,5 @@
 	<!-- Pakete -->
 	<ItemGroup>
 		<PackageReference Include="OwnAudioSharp.Basic" Version="3.1.7" />
-		<PackageReference Include="SharpDX.XInput" Version="4.2.0" />
 	</ItemGroup>
 </Project>

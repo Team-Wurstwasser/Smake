@@ -1,5 +1,4 @@
-﻿using SharpDX.XInput;
-using Smake.Enums;
+﻿using Smake.Enums;
 using Smake.Input;
 using Smake.SFX;
 
@@ -16,7 +15,7 @@ namespace Smake.Menues
         volatile bool laeuft = true;
         Thread? eingabeThread;
 
-        readonly Controller controller = new(UserIndex.One);
+        readonly GamepadController controller = new(0);
         bool controllerGesperrt;
 
         // Aktuell gewählter Eintrag
@@ -122,8 +121,6 @@ namespace Smake.Menues
             Draw();
         }
 
-        // ----- Eingabe-Thread -----
-
         void StartEingabe()
         {
             eingabeThread = new Thread(LeseEingaben);
@@ -149,11 +146,11 @@ namespace Smake.Menues
 
         void LeseController()
         {
-            if (!GamepadHelper.TryRead(controller, out var gamepad))
+            if (!controller.TryRead(out var gamepad))
                 return;
 
-            bool hoch = gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadUp) || gamepad.LeftThumbY > GamepadHelper.MenuDeadzone;
-            bool runter = gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadDown) || gamepad.LeftThumbY < -GamepadHelper.MenuDeadzone;
+            bool hoch = gamepad.Buttons.HasFlag(GamepadButtons.DPadUp) || gamepad.LeftThumbY > GamepadHelper.MenuDeadzone;
+            bool runter = gamepad.Buttons.HasFlag(GamepadButtons.DPadDown) || gamepad.LeftThumbY < -GamepadHelper.MenuDeadzone;
             bool bestaetigen = gamepad.IstBestaetigen();
             bool abbrechen = gamepad.IstAbbrechen();
 

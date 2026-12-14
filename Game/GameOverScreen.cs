@@ -1,5 +1,4 @@
-﻿using SharpDX.XInput;
-using Smake.Enums;
+﻿using Smake.Enums;
 using Smake.Input;
 using Smake.Speicher;
 using Smake.Values;
@@ -91,7 +90,7 @@ namespace Smake.Game
         // Wartet auf Enter/A oder Escape/Start/Back/B
         static ViewType WarteAufAuswahl()
         {
-            Controller controller = new(UserIndex.One);
+            GamepadController controller = new(0);
 
             // Vorherige Tastatur-Reste im Puffer leeren
             LeerePuffer();
@@ -104,7 +103,7 @@ namespace Smake.Game
                 {
                     auswahl = LeseTaste(Console.ReadKey(true).Key);
                 }
-                else if (GamepadHelper.TryRead(controller, out var gamepad))
+                else if (controller.TryRead(out var gamepad))
                 {
                     auswahl = LeseController(gamepad);
                 }
@@ -135,7 +134,7 @@ namespace Smake.Game
             _ => null
         };
 
-        static ViewType? LeseController(Gamepad gamepad)
+        static ViewType? LeseController(GamepadState gamepad)
         {
             // Abbrechen hat Vorrang vor Bestätigen
             ViewType? auswahl = gamepad.IstAbbrechen() ? ViewType.MainMenu

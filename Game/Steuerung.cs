@@ -1,5 +1,4 @@
-﻿using SharpDX.XInput;
-using Smake.Enums;
+﻿using Smake.Enums;
 using Smake.Game.Struct;
 using Smake.Input;
 using Smake.Values;
@@ -16,8 +15,8 @@ namespace Smake.Game
         volatile bool doReadInput = true;
         Thread? inputThread;
 
-        readonly Controller controller1 = new(UserIndex.One);
-        readonly Controller controller2 = new(UserIndex.Two);
+        readonly GamepadController controller1 = new(0);
+        readonly GamepadController controller2 = new(1);
 
         public Steuerung()
         {
@@ -52,12 +51,12 @@ namespace Smake.Game
                     ProcessKey(Console.ReadKey(true).Key);
                 }
 
-                if (GamepadHelper.TryRead(controller1, out var pad1))
+                if (controller1.TryRead(out var pad1))
                 {
                     ProcessControllerInput(pad1, Spielrunde.Player);
                 }
 
-                if (GamepadHelper.TryRead(controller2, out var pad2))
+                if (controller2.TryRead(out var pad2))
                 {
                     ProcessControllerInput(pad2, ZweiterEingabeSpieler);
                 }
@@ -93,14 +92,14 @@ namespace Smake.Game
         }
 
         // Verarbeitet D-Pad, linken Stick und die Beenden-Tasten eines Controllers
-        static void ProcessControllerInput(Gamepad gamepad, Player player)
+        static void ProcessControllerInput(GamepadState gamepad, Player player)
         {
-            GamepadButtonFlags buttons = gamepad.Buttons;
+            GamepadButtons buttons = gamepad.Buttons;
 
-            if (buttons.HasFlag(GamepadButtonFlags.DPadUp)) UpdatePlayerDirection(player, Hoch);
-            else if (buttons.HasFlag(GamepadButtonFlags.DPadDown)) UpdatePlayerDirection(player, Runter);
-            else if (buttons.HasFlag(GamepadButtonFlags.DPadLeft)) UpdatePlayerDirection(player, Links);
-            else if (buttons.HasFlag(GamepadButtonFlags.DPadRight)) UpdatePlayerDirection(player, Rechts);
+            if (buttons.HasFlag(GamepadButtons.DPadUp)) UpdatePlayerDirection(player, Hoch);
+            else if (buttons.HasFlag(GamepadButtons.DPadDown)) UpdatePlayerDirection(player, Runter);
+            else if (buttons.HasFlag(GamepadButtons.DPadLeft)) UpdatePlayerDirection(player, Links);
+            else if (buttons.HasFlag(GamepadButtons.DPadRight)) UpdatePlayerDirection(player, Rechts);
 
             short stickX = gamepad.LeftThumbX;
             short stickY = gamepad.LeftThumbY;
