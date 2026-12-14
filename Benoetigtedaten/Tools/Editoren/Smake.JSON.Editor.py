@@ -35,13 +35,22 @@ key = [
     0xF4, 0x32
 ]
 
-def xor_process(data: bytearray) -> bytearray:
-    """XOR ab Offset 5"""
-    for i in range(len(data)):
-        if i >= 5:
-            k = (i - 5) % len(key)
-            data[i] ^= key[k]
-    return data
+HEADER = b"SMAKE"
+
+
+def xor_body(data: bytes) -> bytes:
+    """XOR mit dem Key, ab Position 0 des Inhalts (ohne Header)"""
+    return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+
+
+def toggle(data: bytes):
+    """Mit Header -> entschlüsseln. Ohne Header -> verschlüsseln."""
+    if data.startswith(HEADER):
+        return xor_body(data[len(HEADER):]), "Entschlüsselt"
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    return HEADER + xor_body(data), "Verschlüsselt"
+
 
 class XorGUI(tk.Tk):
     def __init__(self):
@@ -72,10 +81,9 @@ class XorGUI(tk.Tk):
             return
         try:
             in_path = Path(self.file_path.get())
-            data = bytearray(in_path.read_bytes())
-            processed = xor_process(data)
+            processed, status = toggle(in_path.read_bytes())
             in_path.write_bytes(processed)
-            messagebox.showinfo("Fertig", f"Datei überschrieben:\n{in_path}")
+            messagebox.showinfo("Fertig", f"{status}:\n{in_path}")
         except Exception as e:
             messagebox.showerror("Fehler", str(e))
 

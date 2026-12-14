@@ -2,7 +2,6 @@
 
 namespace Smake.Helper
 {
-    // XOR-Entschlüsselung
     public static class XorCryptoHelper
     {
         static readonly byte[] key =
@@ -39,16 +38,33 @@ namespace Smake.Helper
             0xF4, 0x32
         ];
 
+        static readonly byte[] Header = "SMAKE"u8.ToArray();
+
         public static string Decrypt(string path)
         {
             var encrypted = File.ReadAllBytes(path);
-            if (encrypted.Length <= 5) return string.Empty;
+            if (encrypted.Length <= Header.Length) return string.Empty;
 
-            var decrypted = new byte[encrypted.Length - 5]; //Enfernt HEADER SMAKE
-            for (int i = 5; i < encrypted.Length; i++)
-                decrypted[i - 5] = (byte)(encrypted[i] ^ key[(i - 5) % key.Length]);
+            var decrypted = new byte[encrypted.Length - Header.Length]; //Enfernt HEADER SMAKE
+            for (int i = 0; i < decrypted.Length; i++)
+                decrypted[i] = (byte)(encrypted[i + Header.Length] ^ key[i % key.Length]);
 
             return Encoding.UTF8.GetString(decrypted);
+        }
+
+        public static void EncryptFile(string quelle, string ziel)
+        {
+            string text = File.ReadAllText(quelle);
+            if (text.StartsWith("SMAKE")) text = text[Header.Length..]; // versehentlicher Header in der Klartext-Datei
+            var klartext = Encoding.UTF8.GetBytes(text);
+
+            var ergebnis = new byte[Header.Length + klartext.Length];
+            Header.CopyTo(ergebnis, 0);
+            for (int i = 0; i < klartext.Length; i++)
+                ergebnis[Header.Length + i] = (byte)(klartext[i] ^ key[i % key.Length]);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(ziel))!);
+            File.WriteAllBytes(ziel, ergebnis);
         }
     }
 }

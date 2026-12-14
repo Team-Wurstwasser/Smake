@@ -38,14 +38,14 @@
 	</ItemGroup>
 
 	<Target Name="EncryptJsons" AfterTargets="Build"
-	        Inputs="@(JsonQuelle);Helper\XorCryptoHelper.cs"
-	        Outputs="$(OutDir)Jsons\.stamp">
-		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release --nologo -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(OutDir)Jsons&quot;" />
+			Inputs="@(JsonQuelle);Helper\XorCryptoHelper.cs"
+			Outputs="$(OutDir)Jsons\.stamp">
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(OutDir)Jsons&quot;" />
 		<Touch Files="$(OutDir)Jsons\.stamp" AlwaysCreate="true" />
 	</Target>
 
 	<Target Name="EncryptJsonsPublish" AfterTargets="Publish">
-		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release --nologo -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(PublishDir)Jsons&quot;" />
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(PublishDir)Jsons&quot;" />
 	</Target>
 
 	<!-- Workflows -->
