@@ -1,163 +1,149 @@
-﻿using Smake.Enums;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace Smake.Speicher
 {
     public static class LanguageSystem
     {
-        static Dictionary<string, object> data = [];
+        const string ConfigDatei = "language.config";
+        const string SprachOrdner = "Languages";
+        const string DefaultLanguage = "de";
+
+        // Wurzelobjekt der geladenen Sprachdatei
+        static JsonElement texte;
 
         public static string? Language { get; private set; }
 
-        const string Config = "language.config";
-        const string DefaultLanguage = "de";
-
-        public static void Speichern_Laden(StorageAction aktion, string newLang = "")
+        // Lädt die konfigurierte Sprache
+        public static void Laden()
         {
-            if (!File.Exists(Config))
+            if (!File.Exists(ConfigDatei))
+                File.WriteAllText(ConfigDatei, DefaultLanguage);
+
+            if (LadeSprache(File.ReadAllText(ConfigDatei).Trim()))
+                return;
+
+            Console.WriteLine($"Fehler beim Laden der konfigurierten Sprache. Versuche Standard-Sprache: {DefaultLanguage.ToUpper()}");
+            Console.ReadKey(true);
+
+            // Auch in die Konfiguration schreiben, damit der nächste Start nicht erneut fehlschlägt
+            File.WriteAllText(ConfigDatei, DefaultLanguage);
+
+            if (!LadeSprache(DefaultLanguage))
             {
-                newLang = DefaultLanguage;
-                Speichern(newLang);
+                Console.Error.WriteLine($"Fehler: Das Laden der Standard-Sprache '{DefaultLanguage.ToUpper()}' ist fehlgeschlagen. Das Programm wird beendet.");
+                Console.ReadKey(true);
+                Environment.Exit(1);
             }
 
-            switch (aktion)
-            {
-                case StorageAction.Save:
-                    Speichern(newLang);
-                    break;
-                case StorageAction.Load:
-                    if (!Laden())
-                    {
-                        Console.WriteLine($"Fehler beim Laden der konfigurierten Sprache. Versuche Standard-Sprache: {DefaultLanguage.ToUpper()}");
-                        Console.ReadKey(true);
-
-                        Language = DefaultLanguage;
-                        if (!Laden())
-                        {
-                            Console.Error.WriteLine($"Fehler: Das Laden der Standard-Sprache '{DefaultLanguage.ToUpper()}' ist fehlgeschlagen. Das Programm wird beendet.");
-                            Console.ReadKey(true);
-                            Environment.Exit(1);
-                        }
-                        else
-                        {
-                            Console.WriteLine($"Standard-Sprache '{DefaultLanguage.ToUpper()}' erfolgreich geladen.");
-                            Console.ReadKey(true);
-                        }
-                    }
-                    break;
-            }
+            Console.WriteLine($"Standard-Sprache '{DefaultLanguage.ToUpper()}' erfolgreich geladen.");
+            Console.ReadKey(true);
         }
 
-        static void Speichern(string newLang)
+        public static void Wechseln(string sprachcode)
         {
-            File.WriteAllText(Config, newLang);
-            Laden();
+            File.WriteAllText(ConfigDatei, sprachcode);
+            LadeSprache(sprachcode);
         }
 
-        static bool Laden()
+        static bool LadeSprache(string sprachcode)
         {
-            string configContent = File.ReadAllText(Config);
+            string pfad = $"{SprachOrdner}/{sprachcode}.json";
 
-            if (string.IsNullOrEmpty(configContent))
-            {
+            if (string.IsNullOrEmpty(sprachcode) || !File.Exists(pfad))
                 return false;
-            }
-
-            Language = configContent.Trim();
-
-            string langPath = $"Languages/{Language}.json";
-
-            if (!File.Exists(langPath))
-            {
-                return false;
-            }
-
-            string json = File.ReadAllText(langPath);
 
             try
             {
-                var deserializedData = JsonSerializer.Deserialize<Dictionary<string, object>>(json);
+                using var doc = JsonDocument.Parse(File.ReadAllText(pfad));
 
-                data = deserializedData ?? [];
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                    return false;
 
+                texte = doc.RootElement.Clone();
+                Language = sprachcode;
                 return true;
             }
-            catch 
+            catch (JsonException)
             {
-                data = [];
                 return false;
             }
         }
 
-        public static List<(string, string)> GetAvailableLanguages()
+        // Alle Sprachdateien mit Code und Anzeigename
+        public static List<(string Code, string Name)> GetAvailableLanguages()
         {
-            List<(string, string)> results = [];
+            List<(string Code, string Name)> ergebnis = [];
 
-            if (!Directory.Exists("Languages"))
-                return results;
+            if (!Directory.Exists(SprachOrdner))
+                return ergebnis;
 
-            foreach (var file in Directory.GetFiles("Languages", "*.json"))
+            foreach (var datei in Directory.GetFiles(SprachOrdner, "*.json"))
             {
-                string code = Path.GetFileNameWithoutExtension(file);
+                string code = Path.GetFileNameWithoutExtension(datei);
 
                 try
                 {
-                    string json = File.ReadAllText(file);
-                    using var doc = JsonDocument.Parse(json);
+                    using var doc = JsonDocument.Parse(File.ReadAllText(datei));
 
-                    string displayName = doc.RootElement.TryGetProperty("languageName", out var prop) ? prop.GetString() ?? code.ToUpper() : code.ToUpper();
+                    string name = doc.RootElement.TryGetProperty("languageName", out var prop)
+                        ? prop.GetString() ?? code.ToUpper()
+                        : code.ToUpper();
 
-                    results.Add((code, displayName));
+                    ergebnis.Add((code, name));
                 }
                 catch
                 {
-                    results.Add((code, code.ToUpper()));
+                    ergebnis.Add((code, code.ToUpper()));
                 }
             }
 
-            return results;
+            return ergebnis;
         }
 
-        static object? ResolveKey(string key)
+        // Ersetzt {name}-Platzhalter in einem Text
+        public static string Fuelle(string vorlage, params (string Name, object? Wert)[] platzhalter)
         {
-            string[] parts = key.Split('.');
-            object? current = data;
-            foreach (var part in parts)
+            foreach (var (name, wert) in platzhalter)
             {
-                if (current is JsonElement elem)
-                {
-                    if (elem.ValueKind == JsonValueKind.Object && elem.TryGetProperty(part, out var child))
-                        current = child;
-                    else
-                        return null;
-                }
-                else if (current is Dictionary<string, object> dict && dict.TryGetValue(part, out var next))
-                {
-                    current = next;
-                }
-                else return null;
+                vorlage = vorlage.Replace("{" + name + "}", wert?.ToString() ?? "");
             }
-            return current;
+
+            return vorlage;
         }
 
-        public static string Get(string key)
+        public static string Get(string key, params (string Name, object? Wert)[] platzhalter)
         {
-            var val = ResolveKey(key);
-            if (val is JsonElement elem && elem.ValueKind == JsonValueKind.String)
+            if (ResolveKey(key) is { ValueKind: JsonValueKind.String } element)
             {
-                return elem.GetString() ?? $"[{key}]";
+                return Fuelle(element.GetString() ?? $"[{key}]", platzhalter);
             }
+
             return $"[{key}]";
         }
 
         public static string[] GetArray(string key)
         {
-            var val = ResolveKey(key);
-            if (val is JsonElement elem && elem.ValueKind == JsonValueKind.Array)
+            if (ResolveKey(key) is { ValueKind: JsonValueKind.Array } element)
             {
-                return [.. elem.EnumerateArray().Select(elem => elem.GetString() ?? "")];
+                return [.. element.EnumerateArray().Select(e => e.GetString() ?? "")];
             }
+
             return [];
+        }
+
+        static JsonElement? ResolveKey(string key)
+        {
+            JsonElement aktuell = texte;
+
+            foreach (var teil in key.Split('.'))
+            {
+                if (aktuell.ValueKind != JsonValueKind.Object || !aktuell.TryGetProperty(teil, out var kind))
+                    return null;
+
+                aktuell = kind;
+            }
+
+            return aktuell;
         }
     }
 }

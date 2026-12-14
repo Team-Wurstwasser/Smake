@@ -1,165 +1,121 @@
 ﻿using Smake.Speicher;
 using Smake.Values;
-using Smake.SFX;
-using Smake.Enums;
 
 namespace Smake.Menues
 {
-    public class Shop : RenderMenue
+    public class Shop : MenuBase
     {
-        void ProcessInput()
-        {
-            switch (Input)
-            {
-                case ConsoleKey.UpArrow:
-                    MenuTracker--;
-                    break;
-                case ConsoleKey.DownArrow:
-                    MenuTracker++;
-                    break;
-                case ConsoleKey.RightArrow:
-                case ConsoleKey.LeftArrow:
-                    Console.Clear();
-                    MenuTracker = 1;
-                    ShopSkins = !ShopSkins; // Seitenwechsel
-                    break;
-                case ConsoleKey.Escape:
-                    StopInputstream();
-                    break;
-                case ConsoleKey.Enter:
-                case ConsoleKey.Spacebar:
-                    SelectMenu();
-                    break;
-            }
+        readonly ShopAbschnitt[] skinAbschnitte;
+        readonly ShopAbschnitt farbAbschnitt;
 
-            Input = 0;
-            BuildMenu();
-            Render();
-        }
-
-        int menuTracker;
-        public int MenuTracker
-        {
-            get { return menuTracker; }
-            set
-            {
-                if (value != menuTracker)
-                {
-                    int max = ShopSkins ? gesamtOptionenSkins : gesamtOptionenFarben;
-                    if (value > max)
-                        menuTracker = 1;
-                    else if (value < 1)
-                        menuTracker = max;
-                    else
-                        menuTracker = value;
-
-                    Selected = MenuTracker;
-                }
-            }
-        }
-
-        bool ShopSkins;
-        readonly int gesamtOptionenSkins;
-        readonly int gesamtOptionenFarben;
+        // Zwei Seiten: Skins und Farben. Gestartet wird auf der Farben-Seite.
+        bool zeigeSkins;
 
         public Shop()
         {
-            gesamtOptionenSkins = GameData.TailSkins.Length + GameData.FoodSkins.Length + GameData.RandSkins.Length - 3;
-            gesamtOptionenFarben = GameData.Farben.Length;
+            // Tail-Skin 0 und 1 sind die Startskins der beiden Spieler und deshalb nicht im Shop
+            skinAbschnitte =
+            [
+                new("tailSkins", 2, GameData.TailSkins, GameData.TailPreis, GameData.TailLevel, Freischaltungen.Tail),
+                new("foodSkins", 1, GameData.FoodSkins, GameData.FoodPreis, GameData.FoodLevel, Freischaltungen.Food),
+                new("randSkins", 1, GameData.RandSkins, GameData.RandPreis, GameData.RandLevel, Freischaltungen.Rand)
+            ];
 
-            Menueloop();
+            farbAbschnitt = new("colors", 1, [], GameData.FarbenPreis, GameData.FarbenLevel, Freischaltungen.Farben);
         }
 
-        void Menueloop()
+        ShopAbschnitt[] Abschnitte => zeigeSkins ? skinAbschnitte : [farbAbschnitt];
+
+        // Alle kaufbaren Einträge der aktuellen Seite plus "Zurück"
+        protected override int ItemCount => Abschnitte.Sum(a => a.Anzahl) + 1;
+
+        protected override int MusikId => GameData.MusikDaten.Menue?.Shop ?? 0;
+
+        protected override void OnKey(ConsoleKey key)
         {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.Shop ?? 0);
-            MenuTracker = 1;
-            BuildMenu();
-            InitialRender();
-            StartInputstream();
-            while (DoReadInput)
+            if (key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow)
             {
-                ProcessInput();
-                Thread.Sleep(5); // kleine Pause, CPU schonen
+                Console.Clear();
+                zeigeSkins = !zeigeSkins;
+                WaehleErstenEintrag();
             }
-            Program.CurrentView = ViewType.MainMenu;
         }
 
-        void SelectMenu()
+        protected override void OnSelect(int auswahl)
         {
-            if (ShopSkins)
+            if (auswahl == ItemCount)
             {
-                if (MenuTracker == gesamtOptionenSkins)
-                {
-                    StopInputstream();
-                }
-
-                // Kauflogik Skins
-                if (MenuTracker + 1 < GameData.TailSkins.Length)
-                {
-                    if (!Menüsvalues.FreigeschaltetTail[MenuTracker + 1] &&
-                        Spielstatus.Coins >= GameData.TailPreis[MenuTracker - 1] &&
-                        Spielstatus.Level >= GameData.TailLevel[MenuTracker - 1])
-                    {
-                        Menüsvalues.FreigeschaltetTail[MenuTracker + 1] = true;
-                        Spielstatus.Coins -= GameData.TailPreis[MenuTracker - 1];
-                    }
-                }
-                else if (MenuTracker + 2 < GameData.TailSkins.Length + GameData.FoodSkins.Length)
-                {
-                    int i = MenuTracker + 2 - GameData.TailSkins.Length;
-                    int b = MenuTracker + 1 - GameData.TailSkins.Length;
-                    if (!Menüsvalues.FreigeschaltetFood[i] &&
-                        Spielstatus.Coins >= GameData.FoodPreis[b] &&
-                        Spielstatus.Level >= GameData.FoodLevel[b])
-                    {
-                        Menüsvalues.FreigeschaltetFood[i] = true;
-                        Spielstatus.Coins -= GameData.FoodPreis[b];
-                    }
-                }
-                else if (MenuTracker + 3 < GameData.TailSkins.Length + GameData.FoodSkins.Length + GameData.RandSkins.Length)
-                {
-                    int i = MenuTracker + 3 - GameData.TailSkins.Length - GameData.FoodSkins.Length;
-                    int b = MenuTracker + 2 - GameData.TailSkins.Length - GameData.FoodSkins.Length;
-                    if (!Menüsvalues.FreigeschaltetRand[i] &&
-                        Spielstatus.Coins >= GameData.RandPreis[b] &&
-                        Spielstatus.Level >= GameData.RandLevel[b])
-                    {
-                        Menüsvalues.FreigeschaltetRand[i] = true;
-                        Spielstatus.Coins -= GameData.RandPreis[b];
-                    }
-                }
+                Beenden();
+                return;
             }
-            else
+
+            // Auswahl dem passenden Abschnitt und der Position darin zuordnen
+            int position = auswahl - 1;
+
+            foreach (var abschnitt in Abschnitte)
             {
-                if (MenuTracker == gesamtOptionenFarben)
+                if (position < abschnitt.Anzahl)
                 {
-                    StopInputstream();
-                    
+                    abschnitt.Kaufen(position);
+                    return;
                 }
 
-                // Kauflogik Farben
-                else if (!Menüsvalues.FreigeschaltetFarben[MenuTracker] &&
-                    Spielstatus.Coins >= GameData.FarbenPreis[MenuTracker - 1] &&
-                    Spielstatus.Level >= GameData.FarbenLevel[MenuTracker - 1])
-                {
-                    Menüsvalues.FreigeschaltetFarben[MenuTracker] = true;
-                    Spielstatus.Coins -= GameData.FarbenPreis[MenuTracker - 1];
-                }
+                position -= abschnitt.Anzahl;
             }
         }
 
-        void BuildMenu()
+        protected override void Draw()
         {
-            if (ShopSkins)
+            ZeichneKopf();
+
+            int option = 0;
+            foreach (var abschnitt in Abschnitte)
             {
-                Title = "Shop_Skins";
+                option = ZeichneAbschnitt(abschnitt, option);
             }
-            else
-            {
-                Title = "Shop_Farben";
-            }
+
+            ZeichneFuss(option);
         }
 
+        static void ZeichneKopf()
+        {
+            Console.WriteLine(LanguageSystem.Get("shop.title").PadLeft(14));
+            Console.WriteLine(LanguageSystem.Get("shop.coins", ("coins", Spielstatus.Coins)).PadRight(50));
+            Console.WriteLine(LanguageSystem.Get("shop.level", ("level", Spielstatus.Level)).PadRight(50));
+            Console.WriteLine(new string('═', 27));
+            Console.WriteLine(LanguageSystem.Get("shop.switchPage"));
+        }
+
+        // Zeichnet einen Abschnitt und liefert die Nummer der letzten Option
+        int ZeichneAbschnitt(ShopAbschnitt abschnitt, int option)
+        {
+            Console.WriteLine($"\n{LanguageSystem.Get("shop." + abschnitt.TitelKey)}:");
+
+            for (int position = 0; position < abschnitt.Anzahl; position++, option++)
+            {
+                string zeiger = Zeiger(option + 1);
+                string status = abschnitt.StatusText(position);
+                int index = abschnitt.ArrayIndex(position);
+
+                if (zeigeSkins)
+                {
+                    Console.WriteLine($"{zeiger} {abschnitt.Zeichen[index]} {status}".PadRight(50));
+                }
+                else
+                {
+                    Console.ForegroundColor = GameData.Farben[index];
+                    Console.WriteLine($"{zeiger} {GameData.Farben[index],-12} {status}".PadRight(50));
+                    Console.ResetColor();
+                }
+            }
+
+            return option;
+        }
+
+        void ZeichneFuss(int option)
+        {
+            Console.WriteLine($"\n{Zeiger(option + 1)} {LanguageSystem.Get("shop.back")}");
+            Console.WriteLine(new string('═', 26));
+        }
     }
 }

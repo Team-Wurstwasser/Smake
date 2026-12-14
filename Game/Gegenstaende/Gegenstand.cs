@@ -1,15 +1,14 @@
-﻿using Smake.Values;
-using Smake.Game.Struct;
+﻿using Smake.Game.Struct;
+using Smake.Helper;
+using Smake.Speicher;
 
 namespace Smake.Game.Gegenstaende
 {
     public class Gegenstand
     {
-        private static readonly Random Rand = new();
-
         public Position Pos { get; private set; }
 
-        public char Skin;
+        public char Skin { get; }
 
         public Gegenstand(char skin)
         {
@@ -18,25 +17,36 @@ namespace Smake.Game.Gegenstaende
             Zeichne();
         }
 
+        // Sucht eine zufällige freie Position
         protected virtual void Setze()
         {
             int x, y;
 
             do
             {
-                x = Rand.Next(1, Spielvalues.weite - 2);
-                if (x % 2 != 0 && x < Spielvalues.weite - 2)
+                x = RandomHelper.Next(1, GameData.Weite - 2);
+                if (x % Spielfeld.ZellBreite != 0)
                     x++;
 
-                y = Rand.Next(1, Spielvalues.hoehe - 2);
-            } while (RenderSpielfeld.Grid[y, x] != ' ');
+                y = RandomHelper.Next(1, GameData.Hoehe - 2);
+            } while (Spielfeld.Grid[y, x] != Spielfeld.Leer);
 
             Pos = new Position(x, y);
         }
 
         protected virtual void Zeichne()
         {
-            RenderSpielfeld.Grid[Pos.Y, Pos.X] = Skin;
+            Spielfeld.Setze(Pos, Skin);
+        }
+
+        public bool WirdBeruehrtVon(Player spieler)
+        {
+            for (int i = 0; i < spieler.TailLaenge; i++)
+            {
+                if (spieler.Positionen[i] == Pos)
+                    return true;
+            }
+            return false;
         }
     }
 }

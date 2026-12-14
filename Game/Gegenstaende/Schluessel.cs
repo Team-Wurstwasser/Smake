@@ -5,27 +5,20 @@ namespace Smake.Game.Gegenstaende
 {
     public class Schluessel() : Gegenstand(Skinvalues.SchluesselSkin)
     {
-        public bool Collected;
+        public bool Collected { get; private set; }
 
         public void EsseSchluessel(Player p)
         {
-            if (!Collected)
+            if (Collected)
+                return;
+
+            if (WirdBeruehrtVon(p))
             {
-                // Überprüfe jedes Segment des Spielers
-                for (int i = 0; i < p.TailLaenge; i++)
-                {
-                    if (p.Positionen[i].X == Pos.X && p.Positionen[i].Y == Pos.Y)
-                    {
-                        Collected = true;
-
-                        Sounds.Playbeep();
-
-                        // Wenn Schlussel gefunden, können wir die Schleife abbrechen
-                        break;
-                    }
-                }
-                Zeichne();
+                Collected = true;
+                Sounds.Playbeep();
             }
+
+            Zeichne();
         }
     }
 }

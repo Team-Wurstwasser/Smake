@@ -1,41 +1,38 @@
-﻿using Smake.Speicher;
+﻿using Smake.Helper;
+using Smake.Speicher;
 using Smake.Values;
-using Smake.SFX;
-using Smake.Enums;
 
 namespace Smake.Menues
 {
-    public class Statistics
+    public class Statistics : InfoSeite
     {
-        public Statistics()
-        {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.Statistiken ?? 0);
+        const int BalkenLaenge = 20;
 
-            RenderStatistiken();
-            Console.ReadKey();
-            Program.CurrentView = ViewType.MainMenu;
-        }
-        static void RenderStatistiken()
+        protected override int MusikId => GameData.MusikDaten.Menue?.Statistiken ?? 0;
+
+        protected override void Draw()
         {
             Console.Clear();
             Console.WriteLine(LanguageSystem.Get("stats.title") + "\n ");
-            Console.WriteLine("══════════════════════════════" + "\n ");
+            Console.WriteLine(ConsoleUi.Linie + "\n ");
 
-            int punktefürLevel = Spielstatus.Xp % 100;
-            int balkenLänge = 20;
-            int gefüllt = (punktefürLevel * balkenLänge) / 100;
-            string bar = new string('█', gefüllt).PadRight(balkenLänge, '-');
+            int xpImLevel = Spielstatus.XpImAktuellenLevel;
+            int gefuellt = xpImLevel * BalkenLaenge / Spielstatus.XpProLevel;
+            string balken = new string('█', gefuellt).PadRight(BalkenLaenge, '-');
 
-            Console.WriteLine(LanguageSystem.Get("stats.level").Replace("{level}", Spielstatus.Level.ToString()));
-            Console.WriteLine(LanguageSystem.Get("stats.progress").Replace("{bar}", bar).Replace("{points}", punktefürLevel.ToString()));
+            // Durchschnittliche XP pro Spiel
+            int durchschnittXp = Spielstatus.SpieleGesamt > 0 ? Spielstatus.Xp / Spielstatus.SpieleGesamt : 0;
+
+            Console.WriteLine(LanguageSystem.Get("stats.level", ("level", Spielstatus.Level)));
+            Console.WriteLine(LanguageSystem.Get("stats.progress", ("bar", balken), ("points", xpImLevel)));
             Console.WriteLine();
-            Console.WriteLine("══════════════════════════════");
-            Console.WriteLine(LanguageSystem.Get("stats.totalGames").Replace("{games}", Spielstatus.SpieleGesamt.ToString()));
-            Console.WriteLine(LanguageSystem.Get("stats.highscore").Replace("{highscore}", Spielstatus.Highscore.ToString()));
-            Console.WriteLine(LanguageSystem.Get("stats.avgXp").Replace("{avgxp}", (Spielstatus.SpieleGesamt > 0 ? (Spielstatus.Xp / Spielstatus.SpieleGesamt).ToString() : "0")));
-            Console.WriteLine(LanguageSystem.Get("stats.totalCoins").Replace("{totalcoins}", Spielstatus.Gesamtcoins.ToString()));
-            Console.WriteLine(LanguageSystem.Get("stats.currentCoins").Replace("{coins}", Spielstatus.Coins.ToString()));
-            Console.WriteLine("══════════════════════════════");
+            Console.WriteLine(ConsoleUi.Linie);
+            Console.WriteLine(LanguageSystem.Get("stats.totalGames", ("games", Spielstatus.SpieleGesamt)));
+            Console.WriteLine(LanguageSystem.Get("stats.highscore", ("highscore", Spielstatus.Highscore)));
+            Console.WriteLine(LanguageSystem.Get("stats.avgXp", ("avgxp", durchschnittXp)));
+            Console.WriteLine(LanguageSystem.Get("stats.totalCoins", ("totalcoins", Spielstatus.Gesamtcoins)));
+            Console.WriteLine(LanguageSystem.Get("stats.currentCoins", ("coins", Spielstatus.Coins)));
+            Console.WriteLine(ConsoleUi.Linie);
             Console.WriteLine(LanguageSystem.Get("stats.back"));
         }
     }

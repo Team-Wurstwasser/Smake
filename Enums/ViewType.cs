@@ -1,4 +1,4 @@
-namespace Smake.Enums
+﻿namespace Smake.Enums
 {
     public enum ViewType
     {

@@ -6,17 +6,21 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<ApplicationIcon>titel.ico</ApplicationIcon>
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
+
+	<!-- Controller-Unterstützung (XInput) nur für Windows: Linux-Build ohne SharpDX -->
+	<PropertyGroup>
+		<ControllerSupport Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('win'))">true</ControllerSupport>
+		<ControllerSupport Condition="'$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">true</ControllerSupport>
+		<DefineConstants Condition="'$(ControllerSupport)' == 'true'">$(DefineConstants);XINPUT</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(ControllerSupport)' == 'true'">
+		<PackageReference Include="SharpDX.XInput" Version="4.2.0" />
+	</ItemGroup>
 
 	<!-- Kopieren der Unterordner beim Debug-Build -->
 	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
-		<!-- Jsons -->
-		<Content Include="Benoetigtedaten\Jsons\**\*.*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-			<TargetPath>Jsons\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
-		</Content>
-
 		<!-- Languages -->
 		<Content Include="Benoetigtedaten\Languages\**\*.*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -30,19 +34,38 @@
 		</Content>
 	</ItemGroup>
 
-	<!-- Icon -->
+	<!-- Tools gehören nicht zum Spiel -->
 	<ItemGroup>
-		<Content Include="titel.ico" />
+		<Compile Remove="Benoetigtedaten\Tools\**" />
+		<EmbeddedResource Remove="Benoetigtedaten\Tools\**" />
+		<None Remove="Benoetigtedaten\Tools\**" />
+		<None Include="Benoetigtedaten\Tools\**"
+			  Exclude="Benoetigtedaten\Tools\**\bin\**;Benoetigtedaten\Tools\**\obj\**" />
 	</ItemGroup>
-	
+
+	<!-- Jsons als Klartext, im Build-/Publish-Ordner verschlüsselt -->
+	<ItemGroup>
+		<JsonQuelle Include="Benoetigtedaten\Jsons\**\*.json" />
+	</ItemGroup>
+
+	<Target Name="EncryptJsons" AfterTargets="Build"
+			Inputs="@(JsonQuelle);Helper\XorCryptoHelper.cs"
+			Outputs="$(OutDir)Jsons\.stamp">
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(OutDir)Jsons&quot;" />
+		<Touch Files="$(OutDir)Jsons\.stamp" AlwaysCreate="true" />
+	</Target>
+
+	<Target Name="EncryptJsonsPublish" AfterTargets="Publish">
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(PublishDir)Jsons&quot;" />
+	</Target>
+
 	<!-- Workflows -->
 	<ItemGroup>
-	  <None Include=".github\workflows\release.yml" />
+		<None Include=".github\workflows\release.yml" />
 	</ItemGroup>
 
 	<!-- Pakete -->
 	<ItemGroup>
 		<PackageReference Include="OwnAudioSharp.Basic" Version="3.1.7" />
-		<PackageReference Include="SharpDX.XInput" Version="4.2.0" />
 	</ItemGroup>
 </Project>

@@ -1,126 +1,83 @@
 ﻿using Smake.Enums;
-using Smake.SFX;
-using Smake.Speicher;
 using Smake.Game;
+using Smake.Speicher;
 using Smake.Values;
 
 namespace Smake.Menues
 {
-    public class MainMenu : RenderMenue
+    public class MainMenu : MenuBase
     {
-        const int MinMenuIndex = 1;
-        const int MaxMenuIndex = 7;
-        const int XpPerLevel = 100;
+        static readonly ViewType[] Ziele =
+        [
+            ViewType.Game,
+            ViewType.Settings,
+            ViewType.Shop,
+            ViewType.SkinColors,
+            ViewType.Statistics,
+            ViewType.Instructions,
+            ViewType.Exit
+        ];
 
-        void ProcessInput()
+        string[] eintraege = [];
+
+        protected override int ItemCount => Ziele.Length;
+
+        protected override int MusikId => GameData.MusikDaten.Menue?.Main ?? 0;
+
+        // Aus dem Hauptmenü gibt es kein Zurück
+        protected override bool EscapeSchliesst => false;
+
+        protected override void OnOpen()
         {
-            switch (Input)
+            SpeicherSystem.Speichern();
+
+            // Im Performance-Modus gibt es keine Farben
+            if (Spielvalues.Performancemode)
             {
-                case ConsoleKey.UpArrow:
-                    MenuTracker--;
-                    break;
-                case ConsoleKey.DownArrow:
-                    MenuTracker++;
-                    break;
-                case ConsoleKey.Enter:
-                case ConsoleKey.Spacebar:
-                    SelectMenu();
-                    break;
+                SkinManager.SetzeFarbenZurueck();
             }
 
-            Input = 0;
-            Render();
+            eintraege = LanguageSystem.GetArray("menu.items");
         }
 
-        int menuTracker;
-        public int MenuTracker
+        protected override void OnSelect(int auswahl)
         {
-            get { return menuTracker; }
-            set
-            {
-                if (value != menuTracker) // loop index
-                {
-                    if (value > MaxMenuIndex)
-                    {
-                        menuTracker = MinMenuIndex;
-                    }
-                    else if (value < MinMenuIndex)
-                    {
-                        menuTracker = MaxMenuIndex;
-                    }
-                    else
-                    {
-                        menuTracker = value;
-                    }
-                    Selected = MenuTracker;
-                }
-            }
+            NaechsteAnsicht = Ziele[auswahl - 1];
+            Beenden();
         }
 
-        public MainMenu()
+        protected override void Draw()
         {
-            Menueloop();
+            ZeichneTitel();
+
+            Console.SetCursorPosition(0, 11);
+            Console.WriteLine("╔" + new string('═', 30) + "╗");
+            Console.WriteLine("║       SMAKE MAIN MENU        ║");
+            Console.WriteLine("╠" + new string('═', 30) + "╣");
+
+            for (int i = 0; i < eintraege.Length; i++)
+            {
+                Console.WriteLine($"║  {Zeiger(i + 1)} {eintraege[i],-25}║");
+            }
+
+            Console.WriteLine("╚" + new string('═', 30) + "╝");
         }
 
-        void Menueloop()
+        static void ZeichneTitel()
         {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.Main ?? 0);
-
-            SpeicherSystem.Speichern_Laden(StorageAction.Save);
-
-            // Level-Berechnung (1 Level pro 100 XP)
-            Spielstatus.Level = Spielstatus.Xp / XpPerLevel + 1;
-
-            if (RenderSpielfeld.Performancemode)
-            {
-                Skinvalues.FoodFarbe = GameData.Farben[0];
-                Skinvalues.FoodfarbeRandom = false;
-                Skinvalues.RandFarbe = GameData.Farben[0];
-                Spiellogik.Player.TailFarbe = GameData.Farben[0];
-                Spiellogik.Player.HeadFarbe = GameData.Farben[0];
-                Spiellogik.Player2.TailFarbe = GameData.Farben[0];
-                Spiellogik.Player2.HeadFarbe = GameData.Farben[0];
-            }
-
-            Title = "Menü";
-            Display = LanguageSystem.GetArray("menu.items"); ;
-            MenuTracker = 1;
-            InitialRender();
-            StartInputstream();
-            while (DoReadInput)
-            {
-                ProcessInput();
-                Thread.Sleep(5); // kleine Pause, CPU schonen
-            }
-        }
-
-        void SelectMenu()
-        {
-            switch (MenuTracker)
-            {
-                case 1:
-                    Program.CurrentView = ViewType.Game;
-                    break;
-                case 2:
-                    Program.CurrentView = ViewType.Settings;
-                    break;
-                case 3:
-                    Program.CurrentView = ViewType.Shop;
-                    break;
-                case 4:
-                    Program.CurrentView = ViewType.SkinColors;
-                    break;
-                case 5:
-                    Program.CurrentView = ViewType.Statistics;
-                    break;
-                case 6:
-                    Program.CurrentView = ViewType.Instructions;
-                    break;
-                case 7:
-                    Program.CurrentView = ViewType.Exit;
-                    break;
-            }
-            StopInputstream();
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine(@"
+  ██████  ███▄ ▄███▓ ▄▄▄       ██ ▄█▀▓█████ 
+▒██    ▒ ▓██▒▀█▀ ██▒▒████▄     ██▄█▒ ▓█   ▀ 
+░ ▓██▄   ▓██    ▓██░▒██  ▀█▄  ▓███▄░ ▒███   
+  ▒   ██▒▒██    ▒██ ░██▄▄▄▄██ ▓██ █▄ ▒▓█  ▄ 
+▒██████▒▒▒██▒   ░██▒ ▓█   ▓██▒▒██▒ █▄░▒████▒
+▒ ▒▓▒ ▒ ░░ ▒░   ░  ░ ▒▒   ▓▒█░▒ ▒▒ ▓▒░░ ▒░ ░
+░ ░▒  ░ ░░  ░      ░  ▒   ▒▒ ░░ ░▒ ▒░ ░ ░  ░
+░  ░  ░  ░      ░     ░   ▒   ░ ░░ ░    ░   
+      ░         ░         ░  ░░  ░      ░  ░
+");
+            Console.ResetColor();
         }
     }
 }
