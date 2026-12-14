@@ -10,12 +10,6 @@
 
 	<!-- Kopieren der Unterordner beim Debug-Build -->
 	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
-		<!-- Jsons -->
-		<Content Include="Benoetigtedaten\Jsons\**\*.*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-			<TargetPath>Jsons\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
-		</Content>
-
 		<!-- Languages -->
 		<Content Include="Benoetigtedaten\Languages\**\*.*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -28,10 +22,35 @@
 			<TargetPath>Sounds\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
 		</Content>
 	</ItemGroup>
-	
+
+	<!-- Tools gehören nicht zum Spiel -->
+	<ItemGroup>
+		<Compile Remove="Benoetigtedaten\Tools\**" />
+		<EmbeddedResource Remove="Benoetigtedaten\Tools\**" />
+		<None Remove="Benoetigtedaten\Tools\**" />
+		<None Include="Benoetigtedaten\Tools\**"
+			  Exclude="Benoetigtedaten\Tools\**\bin\**;Benoetigtedaten\Tools\**\obj\**" />
+	</ItemGroup>
+
+	<!-- Jsons als Klartext, im Build-/Publish-Ordner verschlüsselt -->
+	<ItemGroup>
+		<JsonQuelle Include="Benoetigtedaten\Jsons\**\*.json" />
+	</ItemGroup>
+
+	<Target Name="EncryptJsons" AfterTargets="Build"
+	        Inputs="@(JsonQuelle);Helper\XorCryptoHelper.cs"
+	        Outputs="$(OutDir)Jsons\.stamp">
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release --nologo -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(OutDir)Jsons&quot;" />
+		<Touch Files="$(OutDir)Jsons\.stamp" AlwaysCreate="true" />
+	</Target>
+
+	<Target Name="EncryptJsonsPublish" AfterTargets="Publish">
+		<Exec Command="dotnet run --project Benoetigtedaten/Tools/JsonEncrypt/JsonEncrypt.csproj -c Release --nologo -- &quot;Benoetigtedaten/Jsons&quot; &quot;$(PublishDir)Jsons&quot;" />
+	</Target>
+
 	<!-- Workflows -->
 	<ItemGroup>
-	  <None Include=".github\workflows\release.yml" />
+		<None Include=".github\workflows\release.yml" />
 	</ItemGroup>
 
 	<!-- Pakete -->
