@@ -25,7 +25,6 @@ namespace Smake.Game
         }
 
         // Spieler, der mit WASD bzw. mit Controller 2 gesteuert wird
-        // (im Einzelspieler steuern alle Eingaben Spieler 1)
         static Player ZweiterEingabeSpieler => Spielvalues.Multiplayer ? Spielrunde.Player2 : Spielrunde.Player;
 
         void StartInputStream()
@@ -40,7 +39,7 @@ namespace Smake.Game
             inputThread?.Join();
         }
 
-        // Läuft in einem eigenen Thread: verarbeitet Tastatur- und Controller-Eingaben
+        // Läuft in einem eigenen Thread
         void ReadInput()
         {
             while (doReadInput)
@@ -65,7 +64,7 @@ namespace Smake.Game
 
                 if (!tasteGelesen)
                 {
-                    Thread.Sleep(5); // CPU schonen (auch bei angeschlossenem Controller)
+                    Thread.Sleep(5); // CPU schonen
                 }
             }
         }
@@ -74,13 +73,13 @@ namespace Smake.Game
         {
             switch (key)
             {
-                // Spieler 1 (Pfeiltasten)
+                // Spieler 1
                 case ConsoleKey.UpArrow: UpdatePlayerDirection(Spielrunde.Player, Hoch); break;
                 case ConsoleKey.DownArrow: UpdatePlayerDirection(Spielrunde.Player, Runter); break;
                 case ConsoleKey.LeftArrow: UpdatePlayerDirection(Spielrunde.Player, Links); break;
                 case ConsoleKey.RightArrow: UpdatePlayerDirection(Spielrunde.Player, Rechts); break;
 
-                // Spieler 2 (WASD)
+                // Spieler 2
                 case ConsoleKey.W: UpdatePlayerDirection(ZweiterEingabeSpieler, Hoch); break;
                 case ConsoleKey.S: UpdatePlayerDirection(ZweiterEingabeSpieler, Runter); break;
                 case ConsoleKey.A: UpdatePlayerDirection(ZweiterEingabeSpieler, Links); break;
@@ -126,11 +125,11 @@ namespace Smake.Game
         {
             { X: 1 } => '>',
             { X: -1 } => '<',
-            { Y: 1 } => 'v',
-            _ => '^'
+            { Y: 1 } => '∨',
+            _ => '∧'
         };
 
-        // Setzt die neue Richtung (inkl. Kopfzeichen) eines Spielers
+        // Setzt die neue Richtung eines Spielers
         static void UpdatePlayerDirection(Player p, Position neueRichtung)
         {
             // Gespiegelte Steuerung bei Chaos-Steuerung

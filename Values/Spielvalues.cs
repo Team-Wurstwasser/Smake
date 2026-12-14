@@ -2,7 +2,7 @@
 
 namespace Smake.Values
 {
-    // Spieleinstellungen (werden gespeichert)
+    // Spieleinstellungen
     public static class Spielvalues
     {
         public static int Maxfutter { get; set; }
@@ -15,7 +15,7 @@ namespace Smake.Values
         // Darstellung: nur geänderte Zeichen, keine Farben
         public static bool Performancemode { get; set; }
 
-        // Pause zwischen zwei Spielschritten in ms (aus der Schwierigkeit abgeleitet)
+        // Pause zwischen zwei Spielschritten in ms
         public static int Zeit { get; set; }
     }
 }

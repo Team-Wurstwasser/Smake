@@ -5,7 +5,7 @@ namespace Smake.Game
 {
     public static class SkinManager
     {
-        // Setzt alle Farben auf die Grundfarbe (immer freigeschaltet)
+        // Setzt alle Farben auf die Grundfarbe
         public static void SetzeFarbenZurueck()
         {
             ConsoleColor standard = GameData.Farben[0];

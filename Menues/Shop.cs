@@ -8,7 +8,7 @@ namespace Smake.Menues
         readonly ShopAbschnitt[] skinAbschnitte;
         readonly ShopAbschnitt farbAbschnitt;
 
-        // Zwei Seiten: Skins und Farben (mit Pfeil links/rechts wechseln). Gestartet wird auf der Farben-Seite.
+        // Zwei Seiten: Skins und Farben. Gestartet wird auf der Farben-Seite.
         bool zeigeSkins;
 
         public Shop()
@@ -86,7 +86,7 @@ namespace Smake.Menues
             Console.WriteLine(LanguageSystem.Get("shop.switchPage"));
         }
 
-        // Zeichnet einen Abschnitt und liefert die Nummer der letzten Option (für die Fortsetzung im nächsten Abschnitt)
+        // Zeichnet einen Abschnitt und liefert die Nummer der letzten Option
         int ZeichneAbschnitt(ShopAbschnitt abschnitt, int option)
         {
             Console.WriteLine($"\n{LanguageSystem.Get("shop." + abschnitt.TitelKey)}:");

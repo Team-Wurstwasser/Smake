@@ -8,7 +8,6 @@ namespace Smake.Menues
     public class SkinColors : MenuBase
     {
         // Ein Menüeintrag: aktueller Wert, ob er als Farbe dargestellt wird, und was bei Enter passiert.
-        // Die Reihenfolge entspricht "skins.items" in den Sprachdateien.
         sealed record Eintrag(bool IstFarbe, Func<object?> Wert, Action Aktion);
 
         readonly Eintrag[] eintraege;
@@ -102,7 +101,7 @@ namespace Smake.Menues
             }
         }
 
-        // Nächster freigeschalteter Skin; verbotenerSkin ist der Skin des anderen Spielers
+        // Nächster freigeschalteter Skin
         static char WechselSkin(char aktuellerSkin, char[] skins, bool[] freigeschaltet, char? verbotenerSkin = null)
         {
             if (skins.Length == 0)
@@ -118,7 +117,7 @@ namespace Smake.Menues
             return skins[index];
         }
 
-        // Nächste freigeschaltete Farbe. Beim Futter folgt nach der letzten Farbe "Random" (zufällige Farben).
+        // Nächste freigeschaltete Farbe. Beim Futter folgt nach der letzten Farbe Random.
         static ConsoleColor WechselFarbe(ConsoleColor aktuelleFarbe, bool istFutter = false)
         {
             if (GameData.Farben.Length == 0)

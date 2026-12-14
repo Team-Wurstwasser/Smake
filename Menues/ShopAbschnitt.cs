@@ -3,16 +3,14 @@ using Smake.Values;
 
 namespace Smake.Menues
 {
-    // Ein Block im Shop (z. B. alle Tail-Skins): bündelt Preise, Level-Anforderungen und Freischaltungen.
-    // position zählt nur die kaufbaren Einträge (0-basiert), arrayIndex die Stelle in den Skin-/Farb-Arrays.
-    sealed class ShopAbschnitt(string titelKey, int ersterIndex, char[] zeichen, int[] preise, int[] level, bool[] freigeschaltet)
+        sealed class ShopAbschnitt(string titelKey, int ersterIndex, char[] zeichen, int[] preise, int[] level, bool[] freigeschaltet)
     {
         public string TitelKey { get; } = titelKey;
 
-        // Anzeige-Zeichen der Skins (bei Farben ungenutzt)
+        // Anzeige-Zeichen der Skins
         public char[] Zeichen { get; } = zeichen;
 
-        // Anzahl der kaufbaren Einträge (die ersten Einträge sind von Anfang an freigeschaltet)
+        // Anzahl der kaufbaren Einträge
         public int Anzahl => freigeschaltet.Length - ersterIndex;
 
         public int ArrayIndex(int position) => ersterIndex + position;

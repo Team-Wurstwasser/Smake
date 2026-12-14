@@ -20,7 +20,7 @@ namespace Smake.Menues
             int gefuellt = xpImLevel * BalkenLaenge / Spielstatus.XpProLevel;
             string balken = new string('█', gefuellt).PadRight(BalkenLaenge, '-');
 
-            // Durchschnittliche XP pro Spiel (0, solange noch kein Spiel gespielt wurde)
+            // Durchschnittliche XP pro Spiel
             int durchschnittXp = Spielstatus.SpieleGesamt > 0 ? Spielstatus.Xp / Spielstatus.SpieleGesamt : 0;
 
             Console.WriteLine(LanguageSystem.Get("stats.level", ("level", Spielstatus.Level)));

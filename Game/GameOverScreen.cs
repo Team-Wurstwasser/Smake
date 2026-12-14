@@ -12,7 +12,6 @@ namespace Smake.Game
         static readonly string Doppellinie = new('═', 37);
 
         // Zeigt das Ergebnis und liefert die Ansicht, die der Spieler danach gewählt hat
-        // (Game = neue Runde, MainMenu = zurück ins Menü)
         public static ViewType Zeige()
         {
             Console.Clear();
@@ -89,7 +88,7 @@ namespace Smake.Game
             Console.WriteLine(LanguageSystem.Get("gameover.playerPoints", ("player", spieler.Name), ("points", spieler.Punkte)));
         }
 
-        // Wartet auf Enter/A (neue Runde) oder Escape/Start/Back/B (Menü)
+        // Wartet auf Enter/A oder Escape/Start/Back/B
         static ViewType WarteAufAuswahl()
         {
             Controller controller = new(UserIndex.One);

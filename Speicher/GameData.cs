@@ -4,8 +4,7 @@ using System.Text.Json;
 
 namespace Smake.Speicher
 {
-    // Zentraler Zugriff auf die (verschlüsselten) JSON-Konfigurationen.
-    // LoadAllConfigs() muss einmal beim Start aufgerufen werden, bevor andere Klassen die Werte lesen.
+    // Zentraler Zugriff auf die JSON-Konfigurationen.
     public static class GameData
     {
         // Sounds
@@ -91,8 +90,7 @@ namespace Smake.Speicher
                 .Select(farbe => farbe!.Value)
         ];
 
-        // Lädt und entschlüsselt eine JSON-Datei; bei einem Fehler wird eine Meldung angezeigt
-        // und ein leeres Modell (Standardwerte) zurückgegeben
+        // Lädt und entschlüsselt eine JSON-Datei
         static T Lade<T>(string pfad) where T : class, new()
         {
             try

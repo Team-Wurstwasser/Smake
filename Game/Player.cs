@@ -16,11 +16,11 @@ namespace Smake.Game
         // Wird vom Input-Thread gelesen und vom Spiel-Thread gesetzt
         public volatile bool Aenderung;
 
-        // Ein einzelnes Array für alle Segmentpositionen (Index 0 = Kopf)
+        // Ein einzelnes Array für alle Segmentpositionen
         public Position[] Positionen { get; } = new Position[MaxSegmente];
         public Position Kopf => Positionen[0];
 
-        // Feld, auf das der Kopf im nächsten Schritt wandert (horizontal eine ganze Zelle = 2 Zeichen)
+        // Feld, auf das der Kopf im nächsten Schritt wandert
         public Position NaechsteKopfPosition =>
             new(Kopf.X + Spielfeld.ZellBreite * Richtung.X, Kopf.Y + Richtung.Y);
 
@@ -110,7 +110,7 @@ namespace Smake.Game
             Positionen[0] = neu;
         }
 
-        // Alle Segmente um eins nach hinten schieben (Kopf-Platz wird frei)
+        // Alle Segmente um eins nach hinten schieben
         void TailShift()
         {
             TailLaenge = Punkte + tailStartLaenge;

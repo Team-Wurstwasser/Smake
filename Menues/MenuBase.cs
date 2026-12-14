@@ -6,14 +6,11 @@ using Smake.SFX;
 namespace Smake.Menues
 {
     // Gemeinsame Basis aller Menüs mit Auswahlliste.
-    // Übernimmt Hauptschleife, Eingabe-Thread (Tastatur + Controller) und das Weiterschalten der Auswahl;
+    // Übernimmt Hauptschleife, Eingabe-Thread und das Weiterschalten der Auswahl;
     // die konkreten Menüs liefern nur Anzahl der Einträge, Zeichnen und Reaktion auf die Auswahl.
     public abstract class MenuBase : IView
     {
         const int PollIntervalMs = 5;
-
-        // Zuletzt gedrückte Taste (ConsoleKey), 0 = keine. Wird vom Eingabe-Thread geschrieben
-        // und vom Menü-Thread atomar abgeholt.
         int eingabe;
 
         volatile bool laeuft = true;
@@ -22,7 +19,7 @@ namespace Smake.Menues
         readonly Controller controller = new(UserIndex.One);
         bool controllerGesperrt;
 
-        // Aktuell gewählter Eintrag (1-basiert)
+        // Aktuell gewählter Eintrag
         protected int Selected { get; private set; }
 
         // Anzahl der wählbaren Einträge
@@ -31,7 +28,7 @@ namespace Smake.Menues
         // Index der Hintergrundmusik in GameData.Filenames
         protected abstract int MusikId { get; }
 
-        // Soll Escape (bzw. B/Start/Back am Controller) das Menü verlassen?
+        // Soll Escape das Menü verlassen?
         protected virtual bool EscapeSchliesst => true;
 
         // Ansicht, die nach dem Schließen folgt
@@ -43,10 +40,10 @@ namespace Smake.Menues
         // Zeichnet das Menü; der Cursor steht dabei bereits oben links
         protected abstract void Draw();
 
-        // Enter/Leertaste/A auf dem Eintrag Nr. auswahl (1-basiert)
+        // Enter/Leertaste/A auf dem Eintrag
         protected abstract void OnSelect(int auswahl);
 
-        // Alle weiteren Tasten (z. B. Pfeil links/rechts)
+        // Alle weiteren Tasten
         protected virtual void OnKey(ConsoleKey key) { }
 
         public ViewType Run()
@@ -77,12 +74,12 @@ namespace Smake.Menues
             eingabeThread?.Join();
         }
 
-        // Pfeil vor dem gewählten Eintrag (position ist 1-basiert)
+        // Pfeil vor dem gewählten Eintrag
         protected string Zeiger(int position) => position == Selected ? ">>" : "  ";
 
         protected void WaehleErstenEintrag() => Selected = 1;
 
-        // Auswahl verschieben; am Ende der Liste geht es von vorne los
+        // Auswahl verschieben
         void BewegeAuswahl(int schritt)
         {
             int neu = Selected + schritt;

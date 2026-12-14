@@ -17,7 +17,7 @@ namespace Smake.Game
                 return;
             }
 
-            // Spieler 2 zählt nur im Multiplayer (sonst stünden dort Punkte der letzten Runde)
+            // Spieler 2 zählt nur im Multiplayer
             int punkteSpieler1 = Spielrunde.Player.Punkte;
             int punkteSpieler2 = Spielvalues.Multiplayer ? Spielrunde.Player2.Punkte : 0;
 

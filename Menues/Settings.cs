@@ -32,7 +32,7 @@ namespace Smake.Menues
             Console.WriteLine(ConsoleUi.Linie);
         }
 
-        // Baut die Einträge passend zum aktuellen Zustand (Texte ändern sich mit den Einstellungen).
+        // Baut die Einträge passend zum aktuellen Zustand.
         // Musik/Sound erscheinen nur, wenn Audio verfügbar ist.
         List<Eintrag> BaueEintraege()
         {
@@ -75,8 +75,6 @@ namespace Smake.Menues
 
         static void SpieleMenuemusik() => Sounds.Melodie(GameData.MusikDaten.Menue?.Einstellungen ?? 0);
 
-        // ----- Einfache Umschalter -----
-
         static void AendereSchwierigkeit()
         {
             Spielvalues.Difficulty = Spielvalues.Difficulty switch
@@ -87,8 +85,6 @@ namespace Smake.Menues
                 _ => Difficultys.Medium
             };
         }
-
-        // ----- Dialoge mit Texteingabe -----
 
         static void AendereSprache()
         {
@@ -211,10 +207,6 @@ namespace Smake.Menues
             Console.Clear();
         }
 
-        // ----- Hilfsmethoden für die Dialoge -----
-
-        // Zeigt den Dialog so lange erneut, bis zeigeDialog true (= gültige Eingabe) liefert.
-        // Der Dialog gibt seine Erfolgs-/Fehlermeldung selbst aus.
         static void FrageBisGueltig(Func<bool> zeigeDialog)
         {
             while (!zeigeDialog())

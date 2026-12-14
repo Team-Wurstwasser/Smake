@@ -7,7 +7,6 @@ namespace Smake.Menues
 {
     public class MainMenu : MenuBase
     {
-        // Ziel jedes Menüeintrags; die Reihenfolge entspricht "menu.items" in den Sprachdateien
         static readonly ViewType[] Ziele =
         [
             ViewType.Game,

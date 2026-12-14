@@ -6,7 +6,7 @@ using Smake.Values;
 
 namespace Smake.Speicher
 {
-    // Speichert und lädt den Spielstand (verschlüsselt, mit Backup).
+    // Speichert und lädt den Spielstand.
     public static class SpeicherSystem
     {
         const string SpeicherDatei = "spielstand.bin";
@@ -19,8 +19,6 @@ namespace Smake.Speicher
         // Erst beim ersten Zugriff gebaut, weil die Größe der Freischalt-Arrays aus den JSON-Dateien stammt
         static Eintrag[]? tabelle;
         static Eintrag[] Tabelle => tabelle ??= [.. BaueTabelle()];
-
-        // ----- Öffentliche Aktionen -----
 
         // Lädt den Spielstand; fehlt die Hauptdatei oder ist sie beschädigt, wird das Backup verwendet
         public static void Laden()
@@ -60,8 +58,6 @@ namespace Smake.Speicher
             SetzeStandardwerte();
             Speichern();
         }
-
-        // ----- Intern -----
 
         static void LadeAusBackup(string fehlerKey)
         {
@@ -158,8 +154,6 @@ namespace Smake.Speicher
             SkinManager.SetzeFarbenZurueck();
         }
 
-        // ----- Tabelle aller gespeicherten Werte -----
-
         static IEnumerable<Eintrag> BaueTabelle()
         {
             var spieler1 = Spielrunde.Player;
@@ -200,7 +194,7 @@ namespace Smake.Speicher
             foreach (var e in FreischaltEintraege("FreigeschaltetFarben", Freischaltungen.Farben)) yield return e;
         }
 
-        // Ein Eintrag pro Freischaltung: z. B. FreigeschaltetTail0, FreigeschaltetTail1, ...
+        // Ein Eintrag pro Freischaltung
         static IEnumerable<Eintrag> FreischaltEintraege(string praefix, bool[] freigeschaltet)
         {
             for (int i = 0; i < freigeschaltet.Length; i++)

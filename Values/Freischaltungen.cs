@@ -2,7 +2,7 @@
 
 namespace Smake.Values
 {
-    // Welche Skins/Farben der Spieler im Shop freigeschaltet hat (Index = Position in GameData)
+    // Welche Skins/Farben der Spieler im Shop freigeschaltet hat
     public static class Freischaltungen
     {
         public static bool[] Tail { get; } = new bool[GameData.TailSkins.Length];

@@ -4,7 +4,7 @@ using Smake.Values;
 
 namespace Smake.Game
 {
-    // Das Spielfeld als zweidimensionales Zeichen-Array (Zeile = Y, Spalte = X)
+    // Das Spielfeld als zweidimensionales Zeichen-Array
     public static class Spielfeld
     {
         public const char Leer = ' ';

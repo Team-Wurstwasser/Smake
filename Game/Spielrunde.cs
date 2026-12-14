@@ -12,7 +12,7 @@ namespace Smake.Game
     {
         static volatile GameOverType gameovertype;
 
-        // Wird auch vom Eingabe-Thread gesetzt (Escape), deshalb volatile
+        // Wird auch vom Eingabe-Thread gesetzt, deshalb volatile
         public static GameOverType Gameovertype
         {
             get => gameovertype;

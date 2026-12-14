@@ -13,8 +13,7 @@ namespace Smake.Speicher
 
         public static string? Language { get; private set; }
 
-        // Lädt die konfigurierte Sprache; fällt bei einem Fehler auf die Standard-Sprache zurück.
-        // Die Meldungen sind bewusst fest verdrahtet, weil noch keine Sprachdatei geladen ist.
+        // Lädt die konfigurierte Sprache
         public static void Laden()
         {
             if (!File.Exists(ConfigDatei))
@@ -70,7 +69,7 @@ namespace Smake.Speicher
             }
         }
 
-        // Alle Sprachdateien mit Code und Anzeigename (Schlüssel "languageName")
+        // Alle Sprachdateien mit Code und Anzeigename
         public static List<(string Code, string Name)> GetAvailableLanguages()
         {
             List<(string Code, string Name)> ergebnis = [];
@@ -112,8 +111,6 @@ namespace Smake.Speicher
             return vorlage;
         }
 
-        // Text zu einem Schlüssel wie "settings.title"; Platzhalter werden direkt eingesetzt,
-        // z. B. Get("gameover.points", ("points", 5))
         public static string Get(string key, params (string Name, object? Wert)[] platzhalter)
         {
             if (ResolveKey(key) is { ValueKind: JsonValueKind.String } element)

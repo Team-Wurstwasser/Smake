@@ -155,7 +155,7 @@ namespace Smake.Game
             }
         }
 
-        // Eine Legendenzeile (Text + Farbe) oder null, wenn die Zeile leer bleibt
+        // Eine Legendenzeile oder null, wenn die Zeile leer bleibt
         static (string Text, ConsoleColor Farbe)? LegendenZeile(int y)
         {
             switch (y)
@@ -183,7 +183,7 @@ namespace Smake.Game
             return $"  {spieler.Name}: {spieler.Punkte}/{maxPunkte}";
         }
 
-        // Farbe eines Zeichens (nur im normalen Modus gebraucht)
+        // Farbe eines Zeichens
         static ConsoleColor BestimmeFarbe(int x, int y, char zeichen)
         {
             var spieler1 = Spielrunde.Player;

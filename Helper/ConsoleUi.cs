@@ -1,12 +1,12 @@
 ﻿namespace Smake.Helper
 {
-    // Wiederkehrende Konsolenausgaben: Rahmenlinien und farbige Meldungen
+    // Wiederkehrende Konsolenausgaben
     public static class ConsoleUi
     {
-        // Einfache Trennlinie, z. B. unter Menütiteln
+        // Einfache Trennlinie
         public static readonly string Linie = new('═', 30);
 
-        // Rahmen der Auswahldialoge (Sprache, Spielmodus, Futteranzahl)
+        // Rahmen der Auswahldialoge 
         const int DialogBreite = 44;
         public const int DialogZeilenBreite = DialogBreite - 1;
         public static readonly string DialogOben = "╔" + new string('═', DialogBreite) + "╗";
