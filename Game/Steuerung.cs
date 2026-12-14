@@ -1,228 +1,151 @@
 ﻿using SharpDX.XInput;
 using Smake.Enums;
 using Smake.Game.Struct;
+using Smake.Input;
 using Smake.Values;
 
 namespace Smake.Game
 {
     public class Steuerung
     {
-        volatile bool DoReadInput = true;
-        Thread? InputThread;
+        static readonly Position Hoch = new(0, -1);
+        static readonly Position Runter = new(0, 1);
+        static readonly Position Links = new(-1, 0);
+        static readonly Position Rechts = new(1, 0);
 
-        // Controller-Instanzen definieren
-        private readonly Controller? controller1;
-        private readonly Controller? controller2;
+        volatile bool doReadInput = true;
+        Thread? inputThread;
 
-        private const int StickDeadzone = 15000;
+        readonly Controller controller1 = new(UserIndex.One);
+        readonly Controller controller2 = new(UserIndex.Two);
 
         public Steuerung()
         {
-            // Controller initialisieren
-            controller1 = new Controller(UserIndex.One);
-            controller2 = new Controller(UserIndex.Two);
-
             StartInputStream();
         }
 
-        private void StartInputStream()
+        // Spieler, der mit WASD bzw. mit Controller 2 gesteuert wird
+        // (im Einzelspieler steuern alle Eingaben Spieler 1)
+        static Player ZweiterEingabeSpieler => Spielvalues.Multiplayer ? Spielrunde.Player2 : Spielrunde.Player;
+
+        void StartInputStream()
         {
-            InputThread = new(ReadInput);
-            InputThread.Start();
+            inputThread = new(ReadInput);
+            inputThread.Start();
         }
 
         public void StopInputStream()
         {
-            DoReadInput = false;
-            InputThread?.Join();
+            doReadInput = false;
+            inputThread?.Join();
         }
 
-        // Läuft in einem eigenen Thread: verarbeitet Tasteneingaben und Controller-Eingaben
+        // Läuft in einem eigenen Thread: verarbeitet Tastatur- und Controller-Eingaben
         void ReadInput()
         {
-            while (DoReadInput)
+            while (doReadInput)
             {
-                bool inputDetected = false;
+                bool tasteGelesen = false;
 
                 if (Console.KeyAvailable)
                 {
-                    inputDetected = true;
-                    var key = Console.ReadKey(true).Key;
-
-                    switch (key)
-                    {
-                        // Player 1 Steuerung (Pfeiltasten)
-                        case ConsoleKey.UpArrow:
-                            UpdatePlayerDirection(Spiellogik.Player, new Position(0, -1), '^');
-                            break;
-                        case ConsoleKey.DownArrow:
-                            UpdatePlayerDirection(Spiellogik.Player, new Position(0, 1), 'v');
-                            break;
-                        case ConsoleKey.LeftArrow:
-                            UpdatePlayerDirection(Spiellogik.Player, new Position(-1, 0), '<');
-                            break;
-                        case ConsoleKey.RightArrow:
-                            UpdatePlayerDirection(Spiellogik.Player, new Position(1, 0), '>');
-                            break;
-
-                        // Player 2 Steuerung (WASD)
-                        case ConsoleKey.W:
-                            if (Spielvalues.Multiplayer)
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player2, new Position(0, -1), '^');
-                            }
-                            else
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player, new Position(0, -1), '^');
-                            }
-                            break;
-                        case ConsoleKey.S:
-                            if (Spielvalues.Multiplayer)
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player2, new Position(0, 1), 'v');
-                            }
-                            else
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player, new Position(0, 1), 'v');
-                            }
-                            break;
-                        case ConsoleKey.A:
-                            if (Spielvalues.Multiplayer)
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player2, new Position(-1, 0), '<');
-                            }
-                            else
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player, new Position(-1, 0), '<');
-                            }
-                            break;
-                        case ConsoleKey.D:
-                            if (Spielvalues.Multiplayer)
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player2, new Position(1, 0), '>');
-                            }
-                            else
-                            {
-                                UpdatePlayerDirection(Spiellogik.Player, new Position(1, 0), '>');
-                            }
-                            break;
-
-                        // Spiel beenden
-                        case ConsoleKey.Escape:
-                            Spiellogik.Gameovertype = GameOverType.Exit;
-                            break;
-                    }
+                    tasteGelesen = true;
+                    ProcessKey(Console.ReadKey(true).Key);
                 }
 
-                // Controller 1
-                if (controller1 != null && controller1.IsConnected)
+                if (GamepadHelper.TryRead(controller1, out var pad1))
                 {
-                    inputDetected = true;
-                    ProcessControllerInput(controller1, Spiellogik.Player);
+                    ProcessControllerInput(pad1, Spielrunde.Player);
                 }
 
-                // Controller 2
-                if (controller2 != null && controller2.IsConnected)
+                if (GamepadHelper.TryRead(controller2, out var pad2))
                 {
-                    inputDetected = true;
-                    if (Spielvalues.Multiplayer)
-                    {
-                        ProcessControllerInput(controller2, Spiellogik.Player2);
-                    }
-                    else
-                    {
-                        ProcessControllerInput(controller2, Spiellogik.Player);
-                    }
+                    ProcessControllerInput(pad2, ZweiterEingabeSpieler);
                 }
 
-                if (!inputDetected)
+                if (!tasteGelesen)
                 {
-                    Thread.Sleep(5); // CPU schonen
+                    Thread.Sleep(5); // CPU schonen (auch bei angeschlossenem Controller)
                 }
             }
         }
 
-        // Verarbeitet die Buttons und den linken Analog-Stick eines Controllers für einen bestimmten Spieler
-        private static void ProcessControllerInput(Controller controller, Player player)
+        static void ProcessKey(ConsoleKey key)
         {
-            try
+            switch (key)
             {
-                State state = controller.GetState();
-                Gamepad gamepad = state.Gamepad;
+                // Spieler 1 (Pfeiltasten)
+                case ConsoleKey.UpArrow: UpdatePlayerDirection(Spielrunde.Player, Hoch); break;
+                case ConsoleKey.DownArrow: UpdatePlayerDirection(Spielrunde.Player, Runter); break;
+                case ConsoleKey.LeftArrow: UpdatePlayerDirection(Spielrunde.Player, Links); break;
+                case ConsoleKey.RightArrow: UpdatePlayerDirection(Spielrunde.Player, Rechts); break;
 
-                if (gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadUp))
-                {
-                    UpdatePlayerDirection(player, new Position(0, -1), '^');
-                }
-                else if (gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadDown))
-                {
-                    UpdatePlayerDirection(player, new Position(0, 1), 'v');
-                }
-                else if (gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadLeft))
-                {
-                    UpdatePlayerDirection(player, new Position(-1, 0), '<');
-                }
-                else if (gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadRight))
-                {
-                    UpdatePlayerDirection(player, new Position(1, 0), '>');
-                }
+                // Spieler 2 (WASD)
+                case ConsoleKey.W: UpdatePlayerDirection(ZweiterEingabeSpieler, Hoch); break;
+                case ConsoleKey.S: UpdatePlayerDirection(ZweiterEingabeSpieler, Runter); break;
+                case ConsoleKey.A: UpdatePlayerDirection(ZweiterEingabeSpieler, Links); break;
+                case ConsoleKey.D: UpdatePlayerDirection(ZweiterEingabeSpieler, Rechts); break;
 
-                short stickX = gamepad.LeftThumbX;
-                short stickY = gamepad.LeftThumbY;
-
-                // Horizontale Bewegung (X-Achse)
-                if (Math.Abs(stickX) > StickDeadzone)
-                {
-                    if (stickX > 0)
-                        UpdatePlayerDirection(player, new Position(1, 0), '>');
-                    else
-                        UpdatePlayerDirection(player, new Position(-1, 0), '<');
-                }
-                // Vertikale Bewegung (Y-Achse - Achtung: Y ist im XInput nach oben positiv, im Konsolen-Raster nach unten!)
-                else if (Math.Abs(stickY) > StickDeadzone)
-                {
-                    if (stickY > 0)
-                        UpdatePlayerDirection(player, new Position(0, -1), '^'); // Stick nach oben
-                    else
-                        UpdatePlayerDirection(player, new Position(0, 1), 'v');
-                }
-
-                //Button zum Beenden nutzen
-                if (gamepad.Buttons.HasFlag(GamepadButtonFlags.Start) || gamepad.Buttons.HasFlag(GamepadButtonFlags.Back) || (gamepad.Buttons.HasFlag(GamepadButtonFlags.B)))
-                {
-                    Spiellogik.Gameovertype = GameOverType.Exit;
-                }
-            }
-            catch
-            {
-                // Falls der Controller genau in diesem Moment getrennt wird
+                // Spiel beenden
+                case ConsoleKey.Escape:
+                    Spielrunde.Gameovertype = GameOverType.Exit;
+                    break;
             }
         }
 
-        // Hilfsmethode zum Setzen der neuen Richtung eines Spielers
-        static void UpdatePlayerDirection(Player p, Position neueRichtung, char head)
+        // Verarbeitet D-Pad, linken Stick und die Beenden-Tasten eines Controllers
+        static void ProcessControllerInput(Gamepad gamepad, Player player)
         {
-            int deltaX = neueRichtung.X;
-            int deltaY = neueRichtung.Y;
+            GamepadButtonFlags buttons = gamepad.Buttons;
 
+            if (buttons.HasFlag(GamepadButtonFlags.DPadUp)) UpdatePlayerDirection(player, Hoch);
+            else if (buttons.HasFlag(GamepadButtonFlags.DPadDown)) UpdatePlayerDirection(player, Runter);
+            else if (buttons.HasFlag(GamepadButtonFlags.DPadLeft)) UpdatePlayerDirection(player, Links);
+            else if (buttons.HasFlag(GamepadButtonFlags.DPadRight)) UpdatePlayerDirection(player, Rechts);
+
+            short stickX = gamepad.LeftThumbX;
+            short stickY = gamepad.LeftThumbY;
+
+            if (Math.Abs(stickX) > GamepadHelper.GameDeadzone)
+            {
+                UpdatePlayerDirection(player, stickX > 0 ? Rechts : Links);
+            }
+            else if (Math.Abs(stickY) > GamepadHelper.GameDeadzone)
+            {
+                // XInput: Y ist nach oben positiv, im Konsolen-Raster nach unten
+                UpdatePlayerDirection(player, stickY > 0 ? Hoch : Runter);
+            }
+
+            if (gamepad.IstAbbrechen())
+            {
+                Spielrunde.Gameovertype = GameOverType.Exit;
+            }
+        }
+
+        static char KopfSkin(Position richtung) => richtung switch
+        {
+            { X: 1 } => '>',
+            { X: -1 } => '<',
+            { Y: 1 } => 'v',
+            _ => '^'
+        };
+
+        // Setzt die neue Richtung (inkl. Kopfzeichen) eines Spielers
+        static void UpdatePlayerDirection(Player p, Position neueRichtung)
+        {
             // Gespiegelte Steuerung bei Chaos-Steuerung
             if (Spielvalues.Gamemode == Gamemodes.ChaosSteuerung)
             {
-                deltaX = -deltaX;
-                deltaY = -deltaY;
-
-                // Kopf-Symbol anpassen
-                if (deltaX == 1) head = '>';
-                else if (deltaX == -1) head = '<';
-                else if (deltaY == 1) head = 'v';
-                else if (deltaY == -1) head = '^';
+                neueRichtung = new Position(-neueRichtung.X, -neueRichtung.Y);
             }
 
-            // Verhindert Rückwärtsbewegung und doppelte Änderungen pro Tick
-            if (p.Aenderung && (p.Richtung.X != -deltaX || p.Richtung.Y != -deltaY))
+            // Pro Tick nur eine Änderung, und keine Umkehr um 180°
+            bool istUmkehr = p.Richtung == new Position(-neueRichtung.X, -neueRichtung.Y);
+
+            if (p.Aenderung && !istUmkehr)
             {
-                p.Richtung = new Position(deltaX, deltaY);
-                p.HeadSkin = head;
+                p.Richtung = neueRichtung;
+                p.HeadSkin = KopfSkin(neueRichtung);
                 p.Aenderung = false;
             }
         }

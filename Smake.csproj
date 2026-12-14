@@ -6,7 +6,6 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<ApplicationIcon>titel.ico</ApplicationIcon>
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
 	<!-- Kopieren der Unterordner beim Debug-Build -->
@@ -28,11 +27,6 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<TargetPath>Sounds\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
 		</Content>
-	</ItemGroup>
-
-	<!-- Icon -->
-	<ItemGroup>
-		<Content Include="titel.ico" />
 	</ItemGroup>
 	
 	<!-- Workflows -->

@@ -1,17 +1,28 @@
-using Smake.Enums;
+﻿using Smake.Enums;
+using Smake.Game.Struct;
 using Smake.Speicher;
 using Smake.Values;
-using Smake.Game.Struct;
 
 namespace Smake.Game
 {
     public class Player(Position startPosition, int tailStartLaenge)
     {
-        public Position Richtung { get; set; }
-        public bool Aenderung;
+        // Maximale Segmentanzahl: jede Zelle ist 2 Zeichen breit, der Rand zählt nicht
+        static int MaxSegmente => (GameData.Hoehe - 2) * ((GameData.Weite - 2) / Spielfeld.ZellBreite);
 
-        // Ein einzelnes Array für alle Segmentpositionen
-        public Position[] Positionen { get; private set; } = new Position[(GameData.Hoehe - 2) * ((GameData.Weite - 2) / 2)];
+        public Position Richtung { get; set; }
+        public bool BewegtSich => Richtung != default;
+
+        // Wird vom Input-Thread gelesen und vom Spiel-Thread gesetzt
+        public volatile bool Aenderung;
+
+        // Ein einzelnes Array für alle Segmentpositionen (Index 0 = Kopf)
+        public Position[] Positionen { get; } = new Position[MaxSegmente];
+        public Position Kopf => Positionen[0];
+
+        // Feld, auf das der Kopf im nächsten Schritt wandert (horizontal eine ganze Zelle = 2 Zeichen)
+        public Position NaechsteKopfPosition =>
+            new(Kopf.X + Spielfeld.ZellBreite * Richtung.X, Kopf.Y + Richtung.Y);
 
         public bool IstKollidiert { get; set; }
         public int Punkte;
@@ -25,12 +36,6 @@ namespace Smake.Game
         public Position StartPosition { get; } = startPosition;
 
         public int TailLaenge { get; private set; }
-        readonly int tailStartLaenge = tailStartLaenge;
-
-        void InitialisiereSpieler()
-        {
-            RenderSpielfeld.Grid[Positionen[0].Y, Positionen[0].X] = HeadSkin;
-        }
 
         public void Neustart()
         {
@@ -38,80 +43,74 @@ namespace Smake.Game
             TailLaenge = tailStartLaenge;
             Punkte = 0;
 
-            // Array mit Invalid-Koordinaten (-1, -1) füllen
+            // Alle Segmente ungültig markieren, nur der Kopf steht auf der Startposition
             Array.Fill(Positionen, Position.Invalid);
-
             Positionen[0] = StartPosition;
 
             HeadSkin = TailSkin;
-            Richtung = new Position(0, 0);
+            Richtung = default;
             Aenderung = true;
 
-            InitialisiereSpieler();
+            Spielfeld.Setze(StartPosition, HeadSkin);
         }
 
-        public (bool spielerTot, bool Maxpunkte) Update(int newPlayerX, int newPlayerY, Player p)
+        // Bewegt den Spieler und liefert zurück, ob er tot ist bzw. die Maximalpunkte erreicht hat
+        public (bool spielerTot, bool maxPunkte) Update(Position neuePosition, Player gegner)
         {
-            if (!IstKollidiert || Spielvalues.Gamemode == Gamemodes.Babymode || Spielvalues.Gamemode == Gamemodes.BabymodeUnendlich)
+            if (!IstKollidiert || Spielvalues.Gamemode.IstBabymode())
             {
                 TailShift();
                 TailBewegung();
-                Bewegung(newPlayerX, newPlayerY);
+                Bewegung(neuePosition);
 
-                foreach (var Futter in Spiellogik.Essen)
+                foreach (var futter in Spielrunde.Essen)
                 {
-                    Futter.EsseFutter(this);
+                    futter.EsseFutter(this);
                 }
             }
-            return GameoverChecker(p);
+
+            return PruefeSpielende(gegner);
         }
 
-        (bool spielerTot, bool Maxpunkte) GameoverChecker(Player p)
+        (bool spielerTot, bool maxPunkte) PruefeSpielende(Player gegner)
         {
-            bool SpielerTot = false;
-            bool Maxpunkte = false;
+            var modus = Spielvalues.Gamemode;
 
-            if (Spielvalues.Gamemode == Gamemodes.Unendlich || Spielvalues.Gamemode == Gamemodes.BabymodeUnendlich)
-            {
-                if (IstKollidiert && Spielvalues.Gamemode != Gamemodes.BabymodeUnendlich)
-                    SpielerTot = true;
-                else if (TailLaenge >= (GameData.Hoehe - 2) * ((GameData.Weite - 2) / 2) - Spielvalues.Maxfutter - 1 && !Spielvalues.Multiplayer)
-                    Maxpunkte = true;
-                else if (TailLaenge + p.TailLaenge >= (GameData.Hoehe - 2) * ((GameData.Weite - 2) / 2) - Spielvalues.Maxfutter - 2 && Spielvalues.Multiplayer)
-                    Maxpunkte = true;
-            }
-            else if (Spielvalues.Gamemode == Gamemodes.Babymode)
-            {
-                if (Punkte >= GameData.MaxPunkte)
-                {
-                    Maxpunkte = true;
-                }
-            }
-            else
-            {
-                if (IstKollidiert)
-                    SpielerTot = true;
-                else if (Punkte >= GameData.MaxPunkte)
-                    Maxpunkte = true;
-            }
+            // Im Babymode kann man nicht sterben
+            bool spielerTot = IstKollidiert && !modus.IstBabymode();
+            bool maxPunkte = !spielerTot && (modus.IstUnendlich() ? IstSpielfeldVoll(gegner) : Punkte >= GameData.MaxPunkte);
 
-            return (SpielerTot, Maxpunkte);
+            return (spielerTot, maxPunkte);
         }
 
-        void Bewegung(int newPlayerX, int newPlayerY)
+        bool IstSpielfeldVoll(Player gegner)
         {
-            if (IstKollidiert && (Spielvalues.Gamemode == Gamemodes.Babymode || Spielvalues.Gamemode == Gamemodes.BabymodeUnendlich))
-            {
-                if (Richtung.X == 1) newPlayerX = 2;
-                else if (Richtung.X == -1) newPlayerX = Spielvalues.weite - 3;
-                else if (Richtung.Y == -1) newPlayerY = Spielvalues.hoehe - 2;
-                else if (Richtung.Y == 1) newPlayerY = 1;
-            }
-
-            RenderSpielfeld.Grid[newPlayerY, newPlayerX] = HeadSkin;
-            Positionen[0] = new Position(newPlayerX, newPlayerY);
+            return Spielvalues.Multiplayer
+                ? TailLaenge + gegner.TailLaenge >= MaxSegmente - Spielvalues.Maxfutter - 2
+                : TailLaenge >= MaxSegmente - Spielvalues.Maxfutter - 1;
         }
 
+        void Bewegung(Position ziel)
+        {
+            int neuX = ziel.X;
+            int neuY = ziel.Y;
+
+            // Babymode: Beim Berühren des Rands auf der gegenüberliegenden Seite wieder erscheinen
+            if (IstKollidiert && Spielvalues.Gamemode.IstBabymode())
+            {
+                if (Richtung.X == 1) neuX = 2;
+                else if (Richtung.X == -1) neuX = GameData.Weite - 3;
+                else if (Richtung.Y == -1) neuY = GameData.Hoehe - 2;
+                else if (Richtung.Y == 1) neuY = 1;
+            }
+
+            Position neu = new(neuX, neuY);
+
+            Spielfeld.Setze(neu, HeadSkin);
+            Positionen[0] = neu;
+        }
+
+        // Alle Segmente um eins nach hinten schieben (Kopf-Platz wird frei)
         void TailShift()
         {
             TailLaenge = Punkte + tailStartLaenge;
@@ -124,32 +123,25 @@ namespace Smake.Game
 
         void TailBewegung()
         {
-            Position oldTail = Positionen[TailLaenge + 1];
+            Position altesEnde = Positionen[TailLaenge + 1];
 
-            // Spieler-Tail zeichnen
+            // Schwanz zeichnen
             for (int i = 0; i <= TailLaenge; i++)
             {
-                if (Positionen[i].X >= 0 && Positionen[i].Y >= 0)
+                if (Positionen[i].IstGueltig)
                 {
-                    RenderSpielfeld.Grid[Positionen[i].Y, Positionen[i].X] = TailSkin;
+                    Spielfeld.Setze(Positionen[i], TailSkin);
                 }
             }
 
-            // Prüfen, ob das alte Tail-Feld noch auf einem Player-Segment liegt
-            bool isOnPlayer = false;
-            for (int i = 0; i <= TailLaenge; i++)
-            {
-                if (Positionen[i].X == oldTail.X && Positionen[i].Y == oldTail.Y)
-                {
-                    isOnPlayer = true;
-                    break;
-                }
-            }
+            // Altes Ende nur leeren, wenn dort kein Segment mehr liegt und es kein Rand ist
+            bool liegtNochAufSpieler = Array.IndexOf(Positionen, altesEnde, 0, TailLaenge + 1) >= 0;
 
-            // Altes Tail-Feld leeren
-            if (oldTail.X >= 0 && oldTail.Y >= 0 && RenderSpielfeld.Grid[oldTail.Y, oldTail.X] != Skinvalues.RandSkin && !isOnPlayer)
+            if (altesEnde.IstGueltig
+                && !liegtNochAufSpieler
+                && Spielfeld.Lese(altesEnde) != Skinvalues.RandSkin)
             {
-                RenderSpielfeld.Grid[oldTail.Y, oldTail.X] = ' ';
+                Spielfeld.Setze(altesEnde, Spielfeld.Leer);
             }
         }
     }

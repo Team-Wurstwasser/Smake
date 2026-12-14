@@ -1,33 +1,26 @@
-﻿using Smake.Speicher;
+﻿using Smake.Helper;
+using Smake.Speicher;
 using Smake.Values;
-using Smake.SFX;
-using Smake.Enums;
 
 namespace Smake.Menues
 {
-    public class Instructions : RenderMenue
+    public class Instructions : InfoSeite
     {
-        public Instructions()
-        {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.Anleitung ?? 0);
+        protected override int MusikId => GameData.MusikDaten.Menue?.Anleitung ?? 0;
 
-            RenderAnleitung();
-            Console.ReadKey();
-            Program.CurrentView = ViewType.MainMenu;
-        }
-        static void RenderAnleitung()
+        protected override void Draw()
         {
             Console.Clear();
             Console.WriteLine(LanguageSystem.Get("anleitung.title"));
-            Console.WriteLine("══════════════════════════════");
-            Console.WriteLine(LanguageSystem.Get("anleitung.goal").Replace("{food}", Skinvalues.FoodSkin.ToString()));
+            Console.WriteLine(ConsoleUi.Linie);
+            Console.WriteLine(LanguageSystem.Get("anleitung.goal", ("food", Skinvalues.FoodSkin)));
             Console.WriteLine();
             Console.WriteLine(LanguageSystem.Get("anleitung.controls"));
             Console.WriteLine();
             Console.WriteLine(LanguageSystem.Get("anleitung.player1"));
             Console.WriteLine(LanguageSystem.Get("anleitung.player2"));
             Console.WriteLine(LanguageSystem.Get("anleitung.collision"));
-            Console.WriteLine("══════════════════════════════");
+            Console.WriteLine(ConsoleUi.Linie);
             Console.WriteLine(LanguageSystem.Get("anleitung.back"));
         }
     }

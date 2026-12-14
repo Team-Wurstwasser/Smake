@@ -4,6 +4,6 @@ namespace Smake.Game.Gegenstaende
 {
     public class Bombe() : Gegenstand(Skinvalues.BombenSkin)
     {
-        public void LöscheBombe() => RenderSpielfeld.Grid[Pos.Y, Pos.X] = ' ';
+        public void Loesche() => Spielfeld.Setze(Pos, Spielfeld.Leer);
     }
 }

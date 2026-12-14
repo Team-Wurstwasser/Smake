@@ -1,219 +1,83 @@
-﻿using Smake.Speicher;
-using Smake.Values;
+﻿using Smake.Enums;
+using Smake.Helper;
 using Smake.SFX;
-using Smake.Enums;
-using Smake.Game;
+using Smake.Speicher;
+using Smake.Values;
 
 namespace Smake.Menues
 {
-    public class Settings : RenderMenue
+    public class Settings : MenuBase
     {
-        static int MaxMenuItems => Sounds.AudioAvailable ? 10 : 8;
+        // Ein Menüeintrag: angezeigter Text und die Aktion bei Enter
+        sealed record Eintrag(string Text, Action Aktion);
 
-        int menuTracker;
-        public int MenuTracker
+        protected override int ItemCount => BaueEintraege().Count;
+
+        protected override int MusikId => GameData.MusikDaten.Menue?.Einstellungen ?? 0;
+
+        protected override void OnSelect(int auswahl) => BaueEintraege()[auswahl - 1].Aktion();
+
+        protected override void Draw()
         {
-            get { return menuTracker; }
-            set
+            var eintraege = BaueEintraege();
+
+            Console.WriteLine(LanguageSystem.Get("settings.title"));
+            Console.WriteLine(ConsoleUi.Linie);
+
+            for (int i = 0; i < eintraege.Count; i++)
             {
-                int max = MaxMenuItems;
-                if (value != menuTracker)
-                {
-                    if (value > max) menuTracker = 1;
-                    else if (value < 1) menuTracker = max;
-                    else menuTracker = value;
-                    Selected = MenuTracker;
-                }
-            }
-        }
-
-        public Settings()
-        {
-            Menueloop();
-        }
-
-        void Menueloop()
-        {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.Einstellungen ?? 0);
-            Title = LanguageSystem.Get("settings.title");
-            Display = BuildMenu();
-            MenuTracker = 1;
-            InitialRender();
-            StartInputstream();
-
-            while (DoReadInput)
-            {
-                ProcessInput();
-                Thread.Sleep(5);
+                Console.WriteLine($"{Zeiger(i + 1)} {eintraege[i].Text,-70}");
             }
 
-            Program.CurrentView = ViewType.MainMenu;
+            Console.WriteLine(ConsoleUi.Linie);
         }
 
-        void ProcessInput()
+        // Baut die Einträge passend zum aktuellen Zustand (Texte ändern sich mit den Einstellungen).
+        // Musik/Sound erscheinen nur, wenn Audio verfügbar ist.
+        List<Eintrag> BaueEintraege()
         {
-            switch (Input)
-            {
-                case ConsoleKey.UpArrow:
-                    MenuTracker--;
-                    break;
-                case ConsoleKey.DownArrow:
-                    MenuTracker++;
-                    break;
-                case ConsoleKey.Escape:
-                    StopInputstream();
-                    break;
-                case ConsoleKey.Enter:
-                case ConsoleKey.Spacebar:
-                    SelectMenu();
-                    break;
-            }
+            var texte = LanguageSystem.GetArray("settings.items");
+            var spielmodi = LanguageSystem.GetArray("settings.gamemodes");
+            var schwierigkeiten = LanguageSystem.GetArray("settings.difficultys");
 
-            Input = 0;
-            Display = BuildMenu();
-            Render();
-        }
-
-        void SelectMenu()
-        {
-            int actionCase = MenuTracker;
-
-            if (!Sounds.AudioAvailable)
-            {
-                if (MenuTracker >= 6)
-                {
-                    actionCase = MenuTracker switch
-                    {
-                        6 => 8,
-                        7 => 9,
-                        8 => 10,
-                        _ => MenuTracker
-                    };
-                }
-            }
-            switch (actionCase)
-            {
-                case 1: ChangeDifficulty(); break;
-                case 2: Spielvalues.Multiplayer = !Spielvalues.Multiplayer; break;
-                case 3: ChangeGamemode(); break;
-                case 4: ChangeMaxFutter(); break;
-                case 5: RenderSpielfeld.Performancemode = !RenderSpielfeld.Performancemode; break;
-                case 6: Sounds.Musikplay = !Sounds.Musikplay; Sounds.Melodie(GameData.MusikDaten.Menue?.Einstellungen ?? 0); break;
-                case 7: Sounds.Soundplay = !Sounds.Soundplay; Sounds.Melodie(GameData.MusikDaten.Menue?.Einstellungen ?? 0); break;
-                case 8: ChangeLanguage(); break;
-                case 9: ResetSpielstand(); break;
-                case 10: StopInputstream(); break;
-            }
-        }
-
-
-        static string[] BuildMenu()
-        {
-            var items = LanguageSystem.GetArray("settings.items");
-            var gamemodes = LanguageSystem.GetArray("settings.gamemodes");
-            var difficultys = LanguageSystem.GetArray("settings.difficultys");
-            var menuList = new List<string>
-            {
-                items[0].Replace("{difficulty}", difficultys[(int)Spielvalues.Difficulty]),
-                items[1].Replace("{multiplayer}", Spielvalues.Multiplayer ? LanguageSystem.Get("settings.on") : LanguageSystem.Get("settings.off")),
-                items[2].Replace("{gamemode}", gamemodes[(int)Spielvalues.Gamemode]),
-                items[3].Replace("{maxfutter}", Spielvalues.Maxfutter.ToString()),
-                items[4].Replace("{performance}", RenderSpielfeld.Performancemode ? LanguageSystem.Get("settings.on") : LanguageSystem.Get("settings.off"))
-            };
+            List<Eintrag> eintraege =
+            [
+                new(LanguageSystem.Fuelle(texte[0], ("difficulty", schwierigkeiten[(int)Spielvalues.Difficulty])), AendereSchwierigkeit),
+                new(LanguageSystem.Fuelle(texte[1], ("multiplayer", AnAus(Spielvalues.Multiplayer))), () => Spielvalues.Multiplayer = !Spielvalues.Multiplayer),
+                new(LanguageSystem.Fuelle(texte[2], ("gamemode", spielmodi[(int)Spielvalues.Gamemode])), AendereSpielmodus),
+                new(LanguageSystem.Fuelle(texte[3], ("maxfutter", Spielvalues.Maxfutter)), AendereMaxFutter),
+                new(LanguageSystem.Fuelle(texte[4], ("performance", AnAus(Spielvalues.Performancemode))), () => Spielvalues.Performancemode = !Spielvalues.Performancemode)
+            ];
 
             if (Sounds.AudioAvailable)
             {
-                menuList.Add(items[5].Replace("{music}", Sounds.Musikplay ? LanguageSystem.Get("settings.on") : LanguageSystem.Get("settings.off")));
-                menuList.Add(items[6].Replace("{sounds}", Sounds.Soundplay ? LanguageSystem.Get("settings.on") : LanguageSystem.Get("settings.off")));
+                eintraege.Add(new(LanguageSystem.Fuelle(texte[5], ("music", AnAus(Sounds.Musikplay))), () =>
+                {
+                    Sounds.Musikplay = !Sounds.Musikplay;
+                    SpieleMenuemusik();
+                }));
+
+                eintraege.Add(new(LanguageSystem.Fuelle(texte[6], ("sounds", AnAus(Sounds.Soundplay))), () =>
+                {
+                    Sounds.Soundplay = !Sounds.Soundplay;
+                    SpieleMenuemusik();
+                }));
             }
-            menuList.Add(items[7].Replace("{language}", LanguageSystem.Language?.ToUpper()));
-            menuList.Add(items[8]);
-            menuList.Add(items[9]);
 
-            return [.. menuList];
+            eintraege.Add(new(LanguageSystem.Fuelle(texte[7], ("language", LanguageSystem.Language?.ToUpper())), AendereSprache));
+            eintraege.Add(new(texte[8], ResetSpielstand));
+            eintraege.Add(new(texte[9], Beenden));
+
+            return eintraege;
         }
 
-        static void ChangeLanguage()
-        {
-            bool valid = false;
+        static string AnAus(bool an) => LanguageSystem.Get(an ? "settings.on" : "settings.off");
 
-            // Dynamisch verfügbare Sprachen (Code + Anzeigename)
-            List<(string, string)> languages = LanguageSystem.GetAvailableLanguages();
+        static void SpieleMenuemusik() => Sounds.Melodie(GameData.MusikDaten.Menue?.Einstellungen ?? 0);
 
-            do
-            {
-                Console.Clear();
-                Console.WriteLine("╔════════════════════════════════════════════╗");
-                Console.WriteLine(LanguageSystem.Get("settings.languageMenuTitle"));
-                Console.WriteLine("╠════════════════════════════════════════════╣");
+        // ----- Einfache Umschalter -----
 
-                // Sprachen dynamisch auflisten
-                for (int i = 0; i < languages.Count; i++)
-                {
-
-                    var (langCode, displayName) = languages[i];
-
-                    Console.Write("║ ");
-                    if (LanguageSystem.Language == langCode)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.Write($"[{i + 1}] {displayName,-10} ({langCode}) ← {LanguageSystem.Get("settings.current")}".PadRight(43));
-                        Console.ResetColor();
-                    }
-                    else
-                    {
-                        Console.Write($"[{i + 1}] {displayName,-10} ({langCode})".PadRight(43));
-                    }
-                    Console.WriteLine("║");
-                }
-
-                Console.WriteLine("╚════════════════════════════════════════════╝");
-                Console.Write(LanguageSystem.Get("settings.languageMenuPrompt"));
-
-                string eingabe = Console.ReadLine()!.Trim().ToLower();
-                string? newLang = null;
-
-                // Eingabe prüfen (Index oder Sprachcode)
-                if (int.TryParse(eingabe, out int auswahl) && auswahl >= 1 && auswahl <= languages.Count)
-                {
-                    var (langCode, _) = languages[auswahl - 1];
-                    newLang = langCode;
-                }
-                else
-                {
-                    var match = languages.FirstOrDefault(l => string.Equals(l.Item1, eingabe, StringComparison.OrdinalIgnoreCase));
-                    if (match != default)
-                        newLang = match.Item1;
-                }
-
-                if (newLang != null)
-                {
-                    LanguageSystem.Speichern_Laden(StorageAction.Save, newLang);
-
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine($"\n✔ {LanguageSystem.Get("settings.languageChanged").Replace("{lang}", newLang.ToUpper())}");
-                    Console.ResetColor();
-                    valid = true;
-                }
-                else
-                {
-                    Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.invalidSelection"));
-                    Console.ResetColor();
-
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-                    Console.ReadKey(true);
-                }
-
-            } while (!valid);
-
-            Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-            Console.ReadKey(true);
-            Console.Clear();
-        }
-
-        // Auswahl der Spielgeschwindigkeit
-        static void ChangeDifficulty()
+        static void AendereSchwierigkeit()
         {
             Spielvalues.Difficulty = Spielvalues.Difficulty switch
             {
@@ -224,126 +88,114 @@ namespace Smake.Menues
             };
         }
 
-        static void ChangeGamemode()
+        // ----- Dialoge mit Texteingabe -----
+
+        static void AendereSprache()
         {
-            var modes = LanguageSystem.GetArray("settings.gamemodes");
-            bool valid = false;
+            var sprachen = LanguageSystem.GetAvailableLanguages();
 
-            do
+            FrageBisGueltig(() =>
             {
-                Console.Clear();
-                Console.WriteLine("╔════════════════════════════════════════════╗");
-                Console.WriteLine(LanguageSystem.Get("settings.gamemodeHeaderTitle"));
-                Console.WriteLine("╠════════════════════════════════════════════╣");
+                ZeichneDialogKopf("settings.languageMenuTitle");
 
-                for (int i = 0; i < modes.Length; i++)
+                for (int i = 0; i < sprachen.Count; i++)
                 {
-                    Console.Write($"║ ");
-                    if ((int)Spielvalues.Gamemode == i)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.Write($"[{i + 1}] {modes[i],-25} ← {LanguageSystem.Get("settings.current")}".PadRight(43));
-                        Console.ResetColor();
-                    }
-                    else
-                    {
-                        Console.Write($"[{i + 1}] {modes[i],-39}");
-                    }
-                    Console.WriteLine("║");
+                    var (code, name) = sprachen[i];
+                    string text = $"[{i + 1}] {name,-10} ({code})";
+                    bool aktuell = LanguageSystem.Language == code;
+
+                    ZeichneDialogZeile(aktuell ? $"{text} ← {LanguageSystem.Get("settings.current")}" : text, aktuell);
                 }
 
-                Console.WriteLine("╚════════════════════════════════════════════╝");
-                Console.Write(LanguageSystem.Get("settings.gamemodePrompt"));
+                Console.WriteLine(ConsoleUi.DialogUnten);
+                Console.Write(LanguageSystem.Get("settings.languageMenuPrompt"));
 
-                string eingabe = Console.ReadLine()!;
-                if (int.TryParse(eingabe, out int auswahl) && auswahl >= 1 && auswahl <= modes.Length)
-                {
-                    Spielvalues.Gamemode = (Gamemodes)(auswahl - 1);
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine($"\n✔ {LanguageSystem.Get("settings.gamemodeChanged")} {Spielvalues.Gamemode}");
-                    Console.ResetColor();
-                    valid = true;
-                }
-                else
-                {
-                    Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.invalidSelection"));
-                    Console.ResetColor();
-                }
+                // Eingabe ist entweder die Nummer oder der Sprachcode
+                string eingabe = Console.ReadLine()!.Trim().ToLower();
+                string? neueSprache = int.TryParse(eingabe, out int nummer) && nummer >= 1 && nummer <= sprachen.Count
+                    ? sprachen[nummer - 1].Code
+                    : sprachen.FirstOrDefault(s => string.Equals(s.Code, eingabe, StringComparison.OrdinalIgnoreCase)).Code;
 
-                if (!valid)
-                {
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-                    Console.ReadKey(true);
-                }
+                if (neueSprache == null)
+                    return UngueltigeAuswahl();
 
-            } while (!valid);
-
-            Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-            Console.ReadKey(true);
-            Console.Clear();
+                LanguageSystem.Wechseln(neueSprache);
+                ConsoleUi.WriteLine($"\n✔ {LanguageSystem.Get("settings.languageChanged", ("lang", neueSprache.ToUpper()))}", ConsoleColor.Green);
+                return true;
+            });
         }
 
-        static void ChangeMaxFutter()
+        static void AendereSpielmodus()
         {
-            bool valid = false;
-            do
+            var spielmodi = LanguageSystem.GetArray("settings.gamemodes");
+
+            FrageBisGueltig(() =>
+            {
+                ZeichneDialogKopf("settings.gamemodeHeaderTitle");
+
+                for (int i = 0; i < spielmodi.Length; i++)
+                {
+                    string text = $"[{i + 1}] {spielmodi[i],-25}";
+                    bool aktuell = (int)Spielvalues.Gamemode == i;
+
+                    ZeichneDialogZeile(aktuell ? $"{text} ← {LanguageSystem.Get("settings.current")}" : $"[{i + 1}] {spielmodi[i]}", aktuell);
+                }
+
+                Console.WriteLine(ConsoleUi.DialogUnten);
+                Console.Write(LanguageSystem.Get("settings.gamemodePrompt"));
+
+                if (!int.TryParse(Console.ReadLine(), out int nummer) || nummer < 1 || nummer > spielmodi.Length)
+                    return UngueltigeAuswahl();
+
+                Spielvalues.Gamemode = (Gamemodes)(nummer - 1);
+                ConsoleUi.WriteLine($"\n✔ {LanguageSystem.Get("settings.gamemodeChanged")} {Spielvalues.Gamemode}", ConsoleColor.Green);
+                return true;
+            });
+        }
+
+        static void AendereMaxFutter()
+        {
+            FrageBisGueltig(() =>
             {
                 Console.Clear();
                 Console.SetCursorPosition(0, 0);
-                Console.WriteLine("╔════════════════════════════════════════════╗");
+                Console.WriteLine(ConsoleUi.DialogOben);
                 Console.WriteLine(LanguageSystem.Get("settings.maxFoodHeaderTitle"));
-                Console.WriteLine("╠════════════════════════════════════════════╣");
-                Console.WriteLine(LanguageSystem.Get("settings.maxFoodLimit").Replace("{limit}", GameData.MaxFutterconfig.ToString().PadRight(17)));
-                Console.WriteLine("╚════════════════════════════════════════════╝");
+                Console.WriteLine(ConsoleUi.DialogTrenner);
+                Console.WriteLine(LanguageSystem.Get("settings.maxFoodLimit", ("limit", GameData.MaxFutterconfig.ToString().PadRight(17))));
+                Console.WriteLine(ConsoleUi.DialogUnten);
                 Console.Write(LanguageSystem.Get("settings.maxFoodPrompt"));
-                string input = Console.ReadLine()!;
-                if (int.TryParse(input, out int wert) && wert > 0)
+
+                if (!int.TryParse(Console.ReadLine(), out int wert) || wert <= 0)
                 {
-                    if (wert > GameData.MaxFutterconfig)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Yellow;
-                        Console.WriteLine("\n" + LanguageSystem.Get("settings.maxFoodTooHigh").Replace("{limit}", GameData.MaxFutterconfig.ToString()));
-                        Console.ResetColor();
-                    }
-                    else
-                    {
-                        Spielvalues.Maxfutter = wert;
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine("\n" + LanguageSystem.Get("settings.maxFoodChanged").Replace("{value}", wert.ToString()));
-                        Console.ResetColor();
-                        valid = true;
-                    }
-                }
-                else
-                {
-                    Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.invalidInput"));
-                    Console.ResetColor();
+                    ConsoleUi.WriteLine("\n" + LanguageSystem.Get("settings.invalidInput"), ConsoleColor.Red);
+                    return false;
                 }
 
-                if (!valid)
+                if (wert > GameData.MaxFutterconfig)
                 {
-                    Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-                    Console.ReadKey(true);
+                    ConsoleUi.WriteLine("\n" + LanguageSystem.Get("settings.maxFoodTooHigh", ("limit", GameData.MaxFutterconfig)), ConsoleColor.Yellow);
+                    return false;
                 }
 
-            } while (!valid);
-
-            Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
-            Console.ReadKey(true);
-            Console.Clear();
+                Spielvalues.Maxfutter = wert;
+                ConsoleUi.WriteLine("\n" + LanguageSystem.Get("settings.maxFoodChanged", ("value", wert)), ConsoleColor.Green);
+                return true;
+            });
         }
 
+        // Spielstand nach dreifacher Bestätigung zurücksetzen
         static void ResetSpielstand()
         {
             Console.Clear();
+
             for (int i = 1; i <= 3; i++)
             {
-                Console.WriteLine(LanguageSystem.Get("settings.resetPrompt").Replace("{count}", i.ToString()));
-                string? input = Console.ReadLine()?.Trim().ToLower();
+                Console.WriteLine(LanguageSystem.Get("settings.resetPrompt", ("count", i)));
+                string? eingabe = Console.ReadLine()?.Trim().ToLower();
                 Console.Clear();
-                if (input != LanguageSystem.Get("settings.resetConfirm"))
+
+                if (eingabe != LanguageSystem.Get("settings.resetConfirm"))
                 {
                     Console.WriteLine(LanguageSystem.Get("settings.resetCancelled"));
                     Console.ReadKey(true);
@@ -352,11 +204,60 @@ namespace Smake.Menues
                 }
             }
 
-            SpeicherSystem.Speichern_Laden(StorageAction.Reset);
+            SpeicherSystem.Zuruecksetzen();
             Console.WriteLine(LanguageSystem.Get("settings.resetDone"));
             Console.WriteLine(LanguageSystem.Get("settings.pressAnyKey"));
             Console.ReadKey(true);
             Console.Clear();
+        }
+
+        // ----- Hilfsmethoden für die Dialoge -----
+
+        // Zeigt den Dialog so lange erneut, bis zeigeDialog true (= gültige Eingabe) liefert.
+        // Der Dialog gibt seine Erfolgs-/Fehlermeldung selbst aus.
+        static void FrageBisGueltig(Func<bool> zeigeDialog)
+        {
+            while (!zeigeDialog())
+            {
+                WarteAufTaste();
+            }
+
+            WarteAufTaste();
+            Console.Clear();
+        }
+
+        static void WarteAufTaste()
+        {
+            Console.WriteLine("\n" + LanguageSystem.Get("settings.pressAnyKey"));
+            Console.ReadKey(true);
+        }
+
+        static bool UngueltigeAuswahl()
+        {
+            ConsoleUi.WriteLine("\n" + LanguageSystem.Get("settings.invalidSelection"), ConsoleColor.Red);
+            return false;
+        }
+
+        static void ZeichneDialogKopf(string titelKey)
+        {
+            Console.Clear();
+            Console.WriteLine(ConsoleUi.DialogOben);
+            Console.WriteLine(LanguageSystem.Get(titelKey));
+            Console.WriteLine(ConsoleUi.DialogTrenner);
+        }
+
+        // Eine Zeile der Auswahlliste; die aktuell gewählte Option wird grün hervorgehoben
+        static void ZeichneDialogZeile(string text, bool hervorheben)
+        {
+            Console.Write("║ ");
+
+            if (hervorheben)
+                Console.ForegroundColor = ConsoleColor.Green;
+
+            Console.Write(text.PadRight(ConsoleUi.DialogZeilenBreite));
+            Console.ResetColor();
+
+            Console.WriteLine("║");
         }
     }
 }

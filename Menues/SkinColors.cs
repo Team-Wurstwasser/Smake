@@ -1,176 +1,139 @@
-﻿using Smake.Speicher;
-using Smake.Game;
+﻿using Smake.Game;
+using Smake.Helper;
+using Smake.Speicher;
 using Smake.Values;
-using Smake.SFX;
-using Smake.Enums;
 
 namespace Smake.Menues
 {
-    public class SkinColors : RenderMenue
+    public class SkinColors : MenuBase
     {
-        readonly bool[] Color =
-        [
-            false,
-            false,
-            false,
-            false,
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            false,
-        ];
+        // Ein Menüeintrag: aktueller Wert, ob er als Farbe dargestellt wird, und was bei Enter passiert.
+        // Die Reihenfolge entspricht "skins.items" in den Sprachdateien.
+        sealed record Eintrag(bool IstFarbe, Func<object?> Wert, Action Aktion);
 
-        void ProcessInput()
-        {
-            switch (Input)
-            {
-                case ConsoleKey.UpArrow:
-                    MenuTracker--;
-                    break;
-                case ConsoleKey.DownArrow:
-                    MenuTracker++;
-                    break;
-                case ConsoleKey.Escape:
-                    StopInputstream();
-                    break;
-                case ConsoleKey.Enter:
-                case ConsoleKey.Spacebar:
-                    SelectMenu();
-                    break;
-            }
-
-            Input = 0;
-            GameValue = BuildMenu();
-            Render();
-
-        }
-
-        int menuTracker;
-        public int MenuTracker
-        {
-            get { return menuTracker; }
-            set
-            {
-                if (value != menuTracker) // loop index
-                {
-                    if (value > 11)
-                    {
-                        menuTracker = 1;
-                    }
-                    else if (value < 1)
-                    {
-                        menuTracker = 11;
-                    }
-                    else
-                    {
-                        menuTracker = value;
-                    }
-                    Selected = MenuTracker;
-                }
-            }
-        }
+        readonly Eintrag[] eintraege;
+        string[] beschriftungen = [];
 
         public SkinColors()
         {
-            Menueloop();
-        }
+            var spieler1 = Spielrunde.Player;
+            var spieler2 = Spielrunde.Player2;
 
-        void Menueloop()
-        {
-            Sounds.Melodie(GameData.MusikDaten.Menue?.SkinFarben ?? 0);
-            Title = "Skin_Farben";
-            Display = LanguageSystem.GetArray("skins.items");
-            IsColor = Color;
-            GameValue = BuildMenu();
-            MenuTracker = 1;
-            InitialRender();
-            StartInputstream();
-            while (DoReadInput)
-            {
-                ProcessInput();
-                Thread.Sleep(5); // kleine Pause, CPU schonen
-            }
-            Program.CurrentView = ViewType.MainMenu;
-        }
+            eintraege =
+            [
+                // Skins
+                new(false, () => spieler1.TailSkin, () => spieler1.TailSkin = WechselSkin(spieler1.TailSkin, GameData.TailSkins, Freischaltungen.Tail, spieler2.TailSkin)),
+                new(false, () => spieler2.TailSkin, () => spieler2.TailSkin = WechselSkin(spieler2.TailSkin, GameData.TailSkins, Freischaltungen.Tail, spieler1.TailSkin)),
+                new(false, () => Skinvalues.FoodSkin, () => Skinvalues.FoodSkin = WechselSkin(Skinvalues.FoodSkin, GameData.FoodSkins, Freischaltungen.Food)),
+                new(false, () => Skinvalues.RandSkin, () => Skinvalues.RandSkin = WechselSkin(Skinvalues.RandSkin, GameData.RandSkins, Freischaltungen.Rand)),
 
-        void SelectMenu()
-        {
-            switch (MenuTracker)
-            {
-                case 1: Spiellogik.Player.TailSkin = WechselSkin(Spiellogik.Player.TailSkin, GameData.TailSkins, Menüsvalues.FreigeschaltetTail, Spiellogik.Player2.TailSkin); break;
-                case 2: Spiellogik.Player2.TailSkin = WechselSkin(Spiellogik.Player2.TailSkin, GameData.TailSkins, Menüsvalues.FreigeschaltetTail, Spiellogik.Player.TailSkin); break;
-                case 3: Skinvalues.FoodSkin = WechselSkin(Skinvalues.FoodSkin, GameData.FoodSkins, Menüsvalues.FreigeschaltetFood); break;
-                case 4: Skinvalues.RandSkin = WechselSkin(Skinvalues.RandSkin, GameData.RandSkins, Menüsvalues.FreigeschaltetRand); break;
+                // Farben
+                new(true, () => spieler1.HeadFarbe, () => spieler1.HeadFarbe = WechselFarbe(spieler1.HeadFarbe)),
+                new(true, () => spieler2.HeadFarbe, () => spieler2.HeadFarbe = WechselFarbe(spieler2.HeadFarbe)),
+                new(true, () => spieler1.TailFarbe, () => spieler1.TailFarbe = WechselFarbe(spieler1.TailFarbe)),
+                new(true, () => spieler2.TailFarbe, () => spieler2.TailFarbe = WechselFarbe(spieler2.TailFarbe)),
+                new(true, () => Skinvalues.FoodfarbeRandom ? "Random" : (object)Skinvalues.FoodFarbe, () => Skinvalues.FoodFarbe = WechselFarbe(Skinvalues.FoodFarbe, istFutter: true)),
+                new(true, () => Skinvalues.RandFarbe, () => Skinvalues.RandFarbe = WechselFarbe(Skinvalues.RandFarbe)),
 
-                case 5: Spiellogik.Player.HeadFarbe = WechselFarbe(Spiellogik.Player.HeadFarbe); break;
-                case 6: Spiellogik.Player2.HeadFarbe = WechselFarbe(Spiellogik.Player2.HeadFarbe); break;
-                case 7: Spiellogik.Player.TailFarbe = WechselFarbe(Spiellogik.Player.TailFarbe); break;
-                case 8: Spiellogik.Player2.TailFarbe = WechselFarbe(Spiellogik.Player2.TailFarbe); break;
-
-                case 9: Skinvalues.FoodFarbe = WechselFarbe(Skinvalues.FoodFarbe, true); break;
-                case 10: Skinvalues.RandFarbe = WechselFarbe(Skinvalues.RandFarbe); break;
-
-                case 11: StopInputstream(); break;
-            }
-        }
-
-        static object?[] BuildMenu()
-        {
-            return [
-                Spiellogik.Player.TailSkin,
-                Spiellogik.Player2.TailSkin,
-                Skinvalues.FoodSkin,
-                Skinvalues.RandSkin,
-                Spiellogik.Player.HeadFarbe,
-                Spiellogik.Player2.HeadFarbe,
-                Spiellogik.Player.TailFarbe,
-                Spiellogik.Player2.TailFarbe,
-                Skinvalues.FoodfarbeRandom ? "Random" : (object?)Skinvalues.FoodFarbe,
-                Skinvalues.RandFarbe,
-                null
+                // Zurück
+                new(false, () => null, Beenden)
             ];
         }
 
+        protected override int ItemCount => eintraege.Length;
 
+        protected override int MusikId => GameData.MusikDaten.Menue?.SkinFarben ?? 0;
 
-        // Helper für Tail/Food/Rand
-        static char WechselSkin(char aktuellesSkin, char[] skins, bool[] freigeschaltet, char? verboteneSkin = null)
+        protected override void OnOpen()
         {
-            if (skins.Length == 0) return aktuellesSkin;
+            beschriftungen = LanguageSystem.GetArray("skins.items");
+        }
 
-            int idx = Array.IndexOf(skins, aktuellesSkin);
+        protected override void OnSelect(int auswahl) => eintraege[auswahl - 1].Aktion();
+
+        protected override void Draw()
+        {
+            Console.WriteLine(LanguageSystem.Get("skins.title"));
+            Console.WriteLine(ConsoleUi.Linie);
+
+            for (int i = 0; i < eintraege.Length; i++)
+            {
+                Console.Write($"{Zeiger(i + 1)} ");
+
+                // Die Beschriftung enthält den Platzhalter {item} für den aktuellen Wert
+                string[] teile = beschriftungen[i].Split(["{item}"], StringSplitOptions.None);
+                Console.Write(teile[0]);
+
+                ZeichneWert(eintraege[i]);
+
+                if (teile.Length > 1)
+                    Console.Write(teile[1].PadRight(15));
+
+                Console.WriteLine();
+            }
+
+            Console.WriteLine(ConsoleUi.Linie);
+        }
+
+        static void ZeichneWert(Eintrag eintrag)
+        {
+            object? wert = eintrag.Wert();
+
+            if (!eintrag.IstFarbe)
+            {
+                Console.Write(wert?.ToString() ?? "");
+                return;
+            }
+
+            // Im Performance-Modus gibt es keine Farben
+            if (Spielvalues.Performancemode)
+            {
+                Console.Write(LanguageSystem.Get("skins.performancemode"));
+            }
+            else if (wert is ConsoleColor farbe)
+            {
+                Console.ForegroundColor = farbe;
+                Console.Write(farbe);
+                Console.ResetColor();
+            }
+            else
+            {
+                Console.Write(wert?.ToString() ?? "");
+            }
+        }
+
+        // Nächster freigeschalteter Skin; verbotenerSkin ist der Skin des anderen Spielers
+        static char WechselSkin(char aktuellerSkin, char[] skins, bool[] freigeschaltet, char? verbotenerSkin = null)
+        {
+            if (skins.Length == 0)
+                return aktuellerSkin;
+
+            int index = Array.IndexOf(skins, aktuellerSkin);
 
             do
             {
-                idx = (idx + 1) % skins.Length;
-            } while ((!freigeschaltet[idx] || verboteneSkin.HasValue && skins[idx] == verboteneSkin.Value));
+                index = (index + 1) % skins.Length;
+            } while (!freigeschaltet[index] || (verbotenerSkin.HasValue && skins[index] == verbotenerSkin.Value));
 
-            return skins[idx];
+            return skins[index];
         }
 
-        // Helper für Farben
-        static ConsoleColor WechselFarbe(ConsoleColor aktuelleFarbe, bool isFood = false)
+        // Nächste freigeschaltete Farbe. Beim Futter folgt nach der letzten Farbe "Random" (zufällige Farben).
+        static ConsoleColor WechselFarbe(ConsoleColor aktuelleFarbe, bool istFutter = false)
         {
-            if (GameData.Farben.Length == 0) return aktuelleFarbe;
+            if (GameData.Farben.Length == 0)
+                return aktuelleFarbe;
 
-            if (isFood && Skinvalues.FoodfarbeRandom)
+            if (istFutter && Skinvalues.FoodfarbeRandom)
             {
                 Skinvalues.FoodfarbeRandom = false;
                 return GameData.Farben[0];
             }
 
-            int idx = Array.IndexOf(GameData.Farben, aktuelleFarbe);
+            int index = Array.IndexOf(GameData.Farben, aktuelleFarbe);
+            int letzteFreigeschaltete = Array.FindLastIndex(Freischaltungen.Farben, freigeschaltet => freigeschaltet);
 
-            int lastUnlockedIndex = -1;
-            for (int i = 0; i < Menüsvalues.FreigeschaltetFarben.Length; i++)
-            {
-                if (Menüsvalues.FreigeschaltetFarben[i]) lastUnlockedIndex = i;
-            }
-
-            if (isFood && idx == lastUnlockedIndex)
+            if (istFutter && index == letzteFreigeschaltete)
             {
                 Skinvalues.FoodfarbeRandom = true;
                 return aktuelleFarbe;
@@ -178,10 +141,10 @@ namespace Smake.Menues
 
             do
             {
-                idx = (idx + 1) % GameData.Farben.Length;
-            } while (!Menüsvalues.FreigeschaltetFarben[idx]);
+                index = (index + 1) % GameData.Farben.Length;
+            } while (!Freischaltungen.Farben[index]);
 
-            return GameData.Farben[idx];
+            return GameData.Farben[index];
         }
     }
 }

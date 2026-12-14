@@ -1,83 +1,71 @@
-using Smake.Menues;
-using Smake.Speicher;
+﻿using Smake.Enums;
 using Smake.Game;
+using Smake.Menues;
 using Smake.SFX;
-using Smake.Enums;
+using Smake.Speicher;
 
 namespace Smake
 {
     public static class Program
     {
-        public static ViewType CurrentView { private get; set; } = ViewType.MainMenu;
+        // Welche Ansicht zu welchem ViewType gehört. ViewType.Exit hat keine Ansicht und beendet das Programm.
+        static readonly Dictionary<ViewType, Func<IView>> Ansichten = new()
+        {
+            [ViewType.MainMenu] = () => new MainMenu(),
+            [ViewType.Game] = () => new Spiellogik(),
+            [ViewType.Settings] = () => new Settings(),
+            [ViewType.Shop] = () => new Shop(),
+            [ViewType.SkinColors] = () => new SkinColors(),
+            [ViewType.Statistics] = () => new Statistics(),
+            [ViewType.Instructions] = () => new Instructions()
+        };
 
-        // Main
         static void Main()
+        {
+            Initialisiere();
+            FrageSpielernamen();
+
+            // Jede Ansicht läuft, bis sie verlassen wird, und nennt die nächste
+            ViewType aktuell = ViewType.MainMenu;
+            while (Ansichten.TryGetValue(aktuell, out var erzeugeAnsicht))
+            {
+                aktuell = erzeugeAnsicht().Run();
+            }
+        }
+
+        // Reihenfolge ist wichtig: Sprache vor allen Texten, Konfiguration vor Sound und Spielstand
+        static void Initialisiere()
         {
             Logger.Log.LoggerLevel = Logger.Log.Level.Disabled;
 
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             Console.Title = "Smake";
 
-            // Sprache aus config.json laden
-            LanguageSystem.Speichern_Laden(StorageAction.Load);
+            LanguageSystem.Laden();
 
             // Mauszeiger im Konsolenfenster ausblenden
             Console.CursorVisible = false;
+
             GameData.LoadAllConfigs();
             Sounds.Init();
 
-            SpeicherSystem.Speichern_Laden(StorageAction.Load);
-
-            Eingaben();
-            bool Exit = false;
-            do
-            {
-                switch (CurrentView)
-                {
-                    case ViewType.MainMenu:
-                        _ = new MainMenu();
-                        break;
-                    case ViewType.Game:
-                        _ = new Spiellogik();
-                        break;
-                    case ViewType.Settings:
-                        _ = new Settings();
-                        break;
-                    case ViewType.Shop:
-                        _ = new Shop();
-                        break;
-                    case ViewType.SkinColors:
-                        _ = new SkinColors();
-                        break;
-                    case ViewType.Statistics:
-                        _ = new Statistics();
-                        break;
-                    case ViewType.Instructions:
-                        _ = new Instructions();
-                        break;
-                    case ViewType.Exit:
-                    default:
-                        Exit = true;
-                        break;
-                }
-
-            } while (!Exit);
+            SpeicherSystem.Laden();
         }
 
-        // Eingaben f�r Spielernamen
-        static void Eingaben()
+        // Eingaben für Spielernamen
+        static void FrageSpielernamen()
         {
             Sounds.Melodie(GameData.MusikDaten.Menue?.Eingabe ?? 0);
 
             Console.Clear();
 
             Console.Write(LanguageSystem.Get("input.player1"));
-            Spiellogik.Player.Name = Console.ReadLine();
+            Spielrunde.Player.Name = Console.ReadLine();
 
             Console.Clear();
 
             Console.Write(LanguageSystem.Get("input.player2"));
-            Spiellogik.Player2.Name = Console.ReadLine();
+            Spielrunde.Player2.Name = Console.ReadLine();
 
             Console.Clear();
         }

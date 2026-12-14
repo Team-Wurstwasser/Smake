@@ -1,109 +1,101 @@
-﻿using Smake.Speicher;
-using Smake.Values;
+﻿using Smake.Enums;
 using Smake.SFX;
-using Smake.Enums;
+using Smake.Speicher;
+using Smake.Values;
 
 namespace Smake.Game.Gegenstaende
 {
     public class Futter(char food, ConsoleColor foodfarbe) : Gegenstand(food)
     {
-        public ConsoleColor FoodFarbe { get; private set; } = foodfarbe;
+        public ConsoleColor FoodFarbe { get; } = foodfarbe;
 
-        Schluessel? Schluessel;
-        Bombe? Bombe;
+        Schluessel? schluessel;
+        Bombe? bombe;
 
         // Für Sprungfutter-Modus
-        int TeleportCounter;
-        readonly int TeleportInterval = GameData.TeleportInterval;
+        int teleportCounter;
+        readonly int teleportInterval = GameData.TeleportInterval;
 
         protected override void Setze()
         {
             base.Setze();
 
-            if (Spielvalues.Gamemode == Gamemodes.SchluesselModus)
-            {
-                Schluessel = new();
-            }
+            // Eigene Zelle reservieren, damit Schlüssel/Bombe nicht auf dem Futter landen
+            Spielfeld.Setze(Pos, Skin);
 
-            if (Spielvalues.Gamemode == Gamemodes.SprungfutterModus)
+            switch (Spielvalues.Gamemode)
             {
-                TeleportCounter = 0;
-            }
-
-            if (Spielvalues.Gamemode == Gamemodes.BombenModus)
-            {
-                Bombe = new();
+                case Gamemodes.SchluesselModus:
+                    schluessel = new();
+                    break;
+                case Gamemodes.SprungfutterModus:
+                    teleportCounter = 0;
+                    break;
+                case Gamemodes.BombenModus:
+                    bombe = new();
+                    break;
             }
         }
 
         protected override void Zeichne()
         {
-            // Futter ins Spielfeld einzeichnen
             if (Spielvalues.Gamemode == Gamemodes.SchluesselModus)
             {
-                if (Schluessel != null)
+                // Solange der Schlüssel fehlt, ist das Futter als Mauer "verschlossen"
+                if (schluessel != null)
                 {
-                    RenderSpielfeld.Grid[Pos.Y, Pos.X] = Schluessel.Collected ? Skin : Skinvalues.MauerSkin;
+                    Spielfeld.Setze(Pos, schluessel.Collected ? Skin : Skinvalues.MauerSkin);
                 }
+                return;
             }
-            else
-            {
-                RenderSpielfeld.Grid[Pos.Y, Pos.X] = Skin;
-            }
+
+            Spielfeld.Setze(Pos, Skin);
         }
 
         public void EsseFutter(Player p)
         {
-            bool WartetAufSchluessel = Spielvalues.Gamemode == Gamemodes.SchluesselModus && Schluessel != null && !Schluessel.Collected;
-
-            if (WartetAufSchluessel)
+            if (Spielvalues.Gamemode == Gamemodes.SchluesselModus && schluessel is { Collected: false } key)
             {
-                Schluessel!.EsseSchluessel(p);
+                key.EsseSchluessel(p);
             }
-            else
+            else if (WirdBeruehrtVon(p))
             {
-                // Überprüfe jedes Segment des Spielers
-                for (int i = 0; i < p.TailLaenge; i++)
-                {
-                    if (p.Positionen[i].X == Pos.X && p.Positionen[i].Y == Pos.Y)
-                    {
-
-                        p.Punkte++;
-
-                        Sounds.Playbeep();
-
-                        if (Spielvalues.Gamemode == Gamemodes.MauerModus)
-                        {
-                            Spiellogik.Mauer.Add(new(Skinvalues.MauerSkin));
-                        }
-
-                        if (Spielvalues.Gamemode == Gamemodes.BombenModus)
-                        {
-                            Bombe?.LöscheBombe();
-                        }
-
-                        Setze();
-
-                        // Wenn Futter gefunden, können wir die Schleife abbrechen
-                        break;
-                    }
-                }
+                WurdeGegessen(p);
             }
+
             Tick();
             Zeichne();
         }
 
+        void WurdeGegessen(Player p)
+        {
+            p.Punkte++;
+            Sounds.Playbeep();
+
+            switch (Spielvalues.Gamemode)
+            {
+                case Gamemodes.MauerModus:
+                    Spielrunde.Mauer.Add(new Gegenstand(Skinvalues.MauerSkin));
+                    break;
+                case Gamemodes.BombenModus:
+                    bombe?.Loesche();
+                    break;
+            }
+
+            Setze();
+        }
+
         void Tick()
         {
-            if (Spielvalues.Gamemode == Gamemodes.SprungfutterModus)
+            if (Spielvalues.Gamemode != Gamemodes.SprungfutterModus)
+                return;
+
+            teleportCounter++;
+            if (teleportCounter >= teleportInterval)
             {
-                TeleportCounter++;
-                if (TeleportCounter >= TeleportInterval)
-                {
-                    // Alte Position löschen
-                    RenderSpielfeld.Grid[Pos.Y, Pos.X] = ' ';
-                    Setze();
-                }
+                // Alte Position löschen, dann neu setzen
+                Spielfeld.Setze(Pos, Spielfeld.Leer);
+                Setze();
             }
         }
     }
